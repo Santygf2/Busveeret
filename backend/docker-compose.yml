@@ -1,0 +1,90 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: busveeret-mongodb
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - datos_mongodb:/data/db
+
+  redis:
+    image: redis:7-alpine
+    container_name: busveeret-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - datos_redis:/data
+
+  autenticacion-core:
+    build:
+      context: .
+      dockerfile: servicios/autenticacion_core/Dockerfile
+    container_name: busveeret-autenticacion-core
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8001:8001"
+    depends_on:
+      - mongodb
+      - redis
+
+  flota-bus-gtfs:
+    build:
+      context: .
+      dockerfile: servicios/flota_bus_gtfs/Dockerfile
+    container_name: busveeret-flota-bus-gtfs
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8002:8002"
+    depends_on:
+      - mongodb
+      - redis
+
+  viajes-particulares:
+    build:
+      context: .
+      dockerfile: servicios/viajes_particulares/Dockerfile
+    container_name: busveeret-viajes-particulares
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8003:8003"
+    depends_on:
+      - mongodb
+      - redis
+
+  reportes-chat-ia:
+    build:
+      context: .
+      dockerfile: servicios/reportes_chat_ia/Dockerfile
+    container_name: busveeret-reportes-chat-ia
+    restart: unless-stopped
+    env_file:
+      - .env.example
+    environment:
+      MONGODB_URI: mongodb://mongodb:27017
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8004:8004"
+    depends_on:
+      - mongodb
+      - redis
+
+volumes:
+  datos_mongodb:
+  datos_redis:
