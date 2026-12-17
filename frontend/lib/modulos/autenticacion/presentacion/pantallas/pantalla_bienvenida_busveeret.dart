@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -36,6 +38,7 @@ class _PantallaBienvenidaBusveeretState
 
   VideoPlayerController? _controladorVideo;
   bool _videoListo = false;
+  bool _mostrandoOpcionesUsuario = false;
 
   late final AnimationController _controladorEntrada;
   late final AnimationController _controladorPulso;
@@ -384,83 +387,150 @@ class _PantallaBienvenidaBusveeretState
                                       const Spacer(),
                                       const SizedBox(height: 24),
 
-                                      // Zona inferior con los 3 apartados + pie
+                                      // Zona inferior: 2 apartados (Usuario / Empresa)
+                                      // o panel semitransparente con 3 perfiles sobre el video estático
                                       FadeTransition(
                                         opacity: _opacidadBotones,
                                         child: SlideTransition(
                                           position: _desplazamientoBotones,
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.stretch,
-                                            children: [
-                                              _BotonPildoraBienvenida(
-                                                etiqueta: 'Usuario',
-                                                esPrimario: true,
-                                                alPresionar: () => context
-                                                    .go(RutasApp.acceso),
-                                              ),
-                                              const SizedBox(height: 10),
-                                              _BotonPildoraBienvenida(
-                                                etiqueta: 'Conductor',
-                                                esPrimario: false,
-                                                alPresionar: () => context.go(
-                                                  RutasApp.accesoConductorBus,
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 300,
+                                            ),
+                                            switchInCurve: Curves.easeOutCubic,
+                                            switchOutCurve: Curves.easeInCubic,
+                                            transitionBuilder:
+                                                (child, animacion) {
+                                              return FadeTransition(
+                                                opacity: animacion,
+                                                child: SlideTransition(
+                                                  position: Tween<Offset>(
+                                                    begin: const Offset(0, 0.08),
+                                                    end: Offset.zero,
+                                                  ).animate(animacion),
+                                                  child: child,
                                                 ),
-                                              ),
-                                              const SizedBox(height: 10),
-                                              _BotonPildoraBienvenida(
-                                                etiqueta: 'Empresa',
-                                                esPrimario: false,
-                                                alPresionar: () => context.go(
-                                                  RutasApp.accesoEmpresa,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 16),
-                                              Wrap(
-                                                alignment: WrapAlignment.center,
-                                                crossAxisAlignment:
-                                                    WrapCrossAlignment.center,
-                                                children: [
-                                                  Text(
-                                                    '¿Ya tienes cuenta? ',
-                                                    style: GoogleFonts.barlow(
-                                                      color: const Color(
-                                                        0xFFCBD5E1,
-                                                      ),
-                                                      fontSize: 13.5,
+                                              );
+                                            },
+                                            child: _mostrandoOpcionesUsuario
+                                                ? _RecuadroOpcionesUsuario(
+                                                    key: const ValueKey(
+                                                      'opciones-usuario',
                                                     ),
-                                                  ),
-                                                  GestureDetector(
-                                                    onTap: () => context
-                                                        .go(RutasApp.acceso),
-                                                    behavior:
-                                                        HitTestBehavior.opaque,
-                                                    child: Padding(
-                                                      padding:
-                                                          const EdgeInsets
-                                                              .symmetric(
-                                                        vertical: 4,
-                                                        horizontal: 2,
-                                                      ),
-                                                      child: Text(
-                                                        'Inicia sesión',
-                                                        style:
-                                                            GoogleFonts.barlow(
-                                                          color: const Color(
-                                                            0xFF4BA3FF,
-                                                          ),
-                                                          fontSize: 13.5,
-                                                          fontWeight:
-                                                              FontWeight.w700,
+                                                    alVolver: () => setState(
+                                                      () =>
+                                                          _mostrandoOpcionesUsuario =
+                                                              false,
+                                                    ),
+                                                    alElegirConductorBus: () =>
+                                                        context.go(
+                                                      RutasApp
+                                                          .accesoConductorBus,
+                                                    ),
+                                                    alElegirConductorParticular:
+                                                        () => context.go(
+                                                      RutasApp.acceso,
+                                                    ),
+                                                    alElegirPasajero: () =>
+                                                        context.go(
+                                                      RutasApp.acceso,
+                                                    ),
+                                                  )
+                                                : Column(
+                                                    key: const ValueKey(
+                                                      'botones-principales',
+                                                    ),
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .stretch,
+                                                    children: [
+                                                      _BotonPildoraBienvenida(
+                                                        etiqueta: 'Usuario',
+                                                        esPrimario: true,
+                                                        alPresionar: () =>
+                                                            setState(
+                                                          () =>
+                                                              _mostrandoOpcionesUsuario =
+                                                                  true,
                                                         ),
                                                       ),
-                                                    ),
+                                                      const SizedBox(
+                                                        height: 12,
+                                                      ),
+                                                      _BotonPildoraBienvenida(
+                                                        etiqueta: 'Empresa',
+                                                        esPrimario: false,
+                                                        alPresionar: () =>
+                                                            context.go(
+                                                          RutasApp
+                                                              .accesoEmpresa,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(
+                                                        height: 18,
+                                                      ),
+                                                      Wrap(
+                                                        alignment:
+                                                            WrapAlignment
+                                                                .center,
+                                                        crossAxisAlignment:
+                                                            WrapCrossAlignment
+                                                                .center,
+                                                        children: [
+                                                          Text(
+                                                            '¿Ya tienes cuenta? ',
+                                                            style: GoogleFonts
+                                                                .barlow(
+                                                              color:
+                                                                  const Color(
+                                                                0xFFCBD5E1,
+                                                              ),
+                                                              fontSize: 13.5,
+                                                            ),
+                                                          ),
+                                                          GestureDetector(
+                                                            onTap: () =>
+                                                                context.go(
+                                                              RutasApp.acceso,
+                                                            ),
+                                                            behavior:
+                                                                HitTestBehavior
+                                                                    .opaque,
+                                                            child: Padding(
+                                                              padding:
+                                                                  const EdgeInsets
+                                                                      .symmetric(
+                                                                vertical: 4,
+                                                                horizontal: 2,
+                                                              ),
+                                                              child: Text(
+                                                                'Inicia sesión',
+                                                                style:
+                                                                    GoogleFonts
+                                                                        .barlow(
+                                                                  color:
+                                                                      const Color(
+                                                                    0xFF4BA3FF,
+                                                                  ),
+                                                                  fontSize:
+                                                                      13.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      const SizedBox(
+                                                        height: 14,
+                                                      ),
+                                                      const _IndicadoresBienvenida(
+                                                        indiceActivo: 0,
+                                                      ),
+                                                    ],
                                                   ),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 14),
-                                              const _IndicadoresBienvenida(),
-                                            ],
                                           ),
                                         ),
                                       ),
@@ -720,42 +790,279 @@ class _BotonPildoraBienvenidaState extends State<_BotonPildoraBienvenida> {
   }
 }
 
-/// Indicadores inferiores de 3 puntos (primero activo en píldora azul `#2B7FFF`).
+/// Recuadro semitransparente tipo cristal sobre el video estático de fondo
+/// con las 3 opciones al entrar como Usuario:
+/// **Conductor bus**, **Conductor particular** y **Pasajero**.
+class _RecuadroOpcionesUsuario extends StatelessWidget {
+  const _RecuadroOpcionesUsuario({
+    super.key,
+    required this.alVolver,
+    required this.alElegirConductorBus,
+    required this.alElegirConductorParticular,
+    required this.alElegirPasajero,
+  });
+
+  final VoidCallback alVolver;
+  final VoidCallback alElegirConductorBus;
+  final VoidCallback alElegirConductorParticular;
+  final VoidCallback alElegirPasajero;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF071528).withValues(alpha: 0.62),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: const Color(0xFFBCE3FF).withValues(alpha: 0.34),
+                  width: 1.1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          alVolver();
+                        },
+                        borderRadius: BorderRadius.circular(20),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.arrow_back_rounded,
+                                color: Color(0xFF93C5FD),
+                                size: 18,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Volver',
+                                style: GoogleFonts.barlow(
+                                  color: const Color(0xFF93C5FD),
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '¿Cómo deseas ingresar?',
+                          textAlign: TextAlign.right,
+                          style: GoogleFonts.barlow(
+                            color: const Color(0xFFF1F5F9),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _OpcionPerfilTransluscido(
+                    titulo: 'Pasajero',
+                    subtitulo: 'Ubica buses y pide viajes particulares',
+                    icono: Icons.person_outline_rounded,
+                    destacado: true,
+                    alPresionar: alElegirPasajero,
+                  ),
+                  const SizedBox(height: 10),
+                  _OpcionPerfilTransluscido(
+                    titulo: 'Conductor bus',
+                    subtitulo: 'Ingresa con cédula y código de empresa',
+                    icono: Icons.directions_bus_outlined,
+                    alPresionar: alElegirConductorBus,
+                  ),
+                  const SizedBox(height: 10),
+                  _OpcionPerfilTransluscido(
+                    titulo: 'Conductor particular',
+                    subtitulo: 'Comparte trayectos en tu vehículo',
+                    icono: Icons.directions_car_outlined,
+                    alPresionar: alElegirConductorParticular,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        const _IndicadoresBienvenida(indiceActivo: 1),
+      ],
+    );
+  }
+}
+
+class _OpcionPerfilTransluscido extends StatefulWidget {
+  const _OpcionPerfilTransluscido({
+    required this.titulo,
+    required this.subtitulo,
+    required this.icono,
+    required this.alPresionar,
+    this.destacado = false,
+  });
+
+  final String titulo;
+  final String subtitulo;
+  final IconData icono;
+  final VoidCallback alPresionar;
+  final bool destacado;
+
+  @override
+  State<_OpcionPerfilTransluscido> createState() =>
+      _OpcionPerfilTransluscidoState();
+}
+
+class _OpcionPerfilTransluscidoState extends State<_OpcionPerfilTransluscido> {
+  bool _presionado = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final radio = BorderRadius.circular(18);
+    return AnimatedScale(
+      scale: _presionado ? 0.97 : 1.0,
+      duration: const Duration(milliseconds: 100),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        decoration: BoxDecoration(
+          borderRadius: radio,
+          color: widget.destacado
+              ? const Color(0xFF1D6FFF)
+                  .withValues(alpha: _presionado ? 0.42 : 0.28)
+              : const Color(0xFF0E2342)
+                  .withValues(alpha: _presionado ? 0.78 : 0.56),
+          border: Border.all(
+            color: widget.destacado
+                ? const Color(0xFF60A5FA)
+                    .withValues(alpha: _presionado ? 1.0 : 0.72)
+                : const Color(0xFF5AA9FF)
+                    .withValues(alpha: _presionado ? 0.85 : 0.40),
+            width: 1,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radio,
+            splashColor: Colors.white.withValues(alpha: 0.20),
+            highlightColor: Colors.white.withValues(alpha: 0.08),
+            onHighlightChanged: (activo) {
+              if (_presionado != activo) {
+                setState(() => _presionado = activo);
+              }
+            },
+            onTap: () {
+              HapticFeedback.selectionClick();
+              widget.alPresionar();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF4BA3FF).withValues(alpha: 0.18),
+                    ),
+                    child: Icon(
+                      widget.icono,
+                      color: const Color(0xFFE0F2FE),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.titulo,
+                          style: GoogleFonts.barlow(
+                            color: Colors.white,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.subtitulo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.barlow(
+                            color: const Color(0xFFCBD5E1),
+                            fontSize: 12.5,
+                            height: 1.15,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  AnimatedSlide(
+                    offset: _presionado ? const Offset(0.18, 0) : Offset.zero,
+                    duration: const Duration(milliseconds: 120),
+                    child: const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: Color(0xFFBAE6FD),
+                      size: 18,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Indicadores inferiores de 3 puntos.
 class _IndicadoresBienvenida extends StatelessWidget {
-  const _IndicadoresBienvenida();
+  const _IndicadoresBienvenida({this.indiceActivo = 0});
+
+  final int indiceActivo;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 20,
+      children: List.generate(3, (i) {
+        final activo = i == indiceActivo;
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          margin: const EdgeInsets.symmetric(horizontal: 3.5),
+          width: activo ? 20 : 6,
           height: 6,
           decoration: BoxDecoration(
-            color: const Color(0xFF2B7FFF),
+            color: activo
+                ? const Color(0xFF2B7FFF)
+                : Colors.white.withValues(alpha: 0.38),
             borderRadius: BorderRadius.circular(6),
           ),
-        ),
-        const SizedBox(width: 7),
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.38),
-            shape: BoxShape.circle,
-          ),
-        ),
-        const SizedBox(width: 7),
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.38),
-            shape: BoxShape.circle,
-          ),
-        ),
-      ],
+        );
+      }),
     );
   }
 }
