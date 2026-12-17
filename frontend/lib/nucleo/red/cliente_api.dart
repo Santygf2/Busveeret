@@ -91,6 +91,32 @@ class ClienteApi {
     );
   }
 
+  Future<Map<String, dynamic>> enviarPut(
+    String ruta, {
+    Map<String, dynamic>? cuerpo,
+    bool incluirAutorizacion = true,
+  }) async {
+    return _ejecutar(
+      () => _clienteHttp.put(
+        Uri.parse('$_urlBase$ruta'),
+        headers: _construirEncabezados(incluirAutorizacion: incluirAutorizacion),
+        body: cuerpo == null ? null : jsonEncode(cuerpo),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> enviarDelete(
+    String ruta, {
+    bool incluirAutorizacion = true,
+  }) async {
+    return _ejecutar(
+      () => _clienteHttp.delete(
+        Uri.parse('$_urlBase$ruta'),
+        headers: _construirEncabezados(incluirAutorizacion: incluirAutorizacion),
+      ),
+    );
+  }
+
   /// Envía archivos multipart/form-data (ej. certificados de Conductor Particular).
   Future<Map<String, dynamic>> enviarMultipart(
     String ruta, {
