@@ -78,8 +78,16 @@ class PantallaPanelUsuario extends ConsumerWidget {
                         : 'Buses y rutas cercanas',
                     descripcion: esConductorParticular
                         ? 'En el Módulo 03 podrás publicar viajes en curso o programados con política de mascotas.'
-                        : 'En los Módulos 02 y 03 podrás ver buses en vivo con alertas de voz y reservar cupos particulares.',
+                        : 'Consulta el mapa OpenStreetMap en vivo, precios, paradas oficiales y alertas de voz a 5, 3 y 1 minuto.',
                   ),
+                  if (!esConductorParticular) ...[
+                    const SizedBox(height: 16),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Ver buses en tiempo real',
+                      icono: Icons.directions_bus_rounded,
+                      alPresionar: () => context.push(RutasApp.pasajeroBuses),
+                    ),
+                  ],
                   const SizedBox(height: 28),
                   BotonAccionBusveeret(
                     etiqueta: 'Cerrar sesión',

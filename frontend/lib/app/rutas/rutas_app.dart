@@ -5,6 +5,7 @@ abstract final class RutasApp {
   static const String accesoConductorBus = '/acceso/conductor-bus';
   static const String registroEmpresa = '/acceso/registro-empresa';
   static const String panelPasajero = '/pasajero';
+  static const String pasajeroBuses = '/pasajero/buses';
   static const String panelConductorParticular = '/conductor-particular';
   static const String certificadosParticular = '/conductor-particular/certificados';
   static const String panelConductorBus = '/conductor-bus';
