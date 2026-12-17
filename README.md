@@ -38,3 +38,33 @@ Todas las reglas de negocio, arquitectura, diseños y tareas están en `openspec
 - `openspec/changes/02-modulo-bus-gtfs/` — Buses, GTFS/GTFS-RT, OSRM/Valhalla, alertas de voz.
 - `openspec/changes/03-modulo-particular/` — Viajes particulares, alternancia de perfil, mascotas con carnet, cupos atómicos.
 - `openspec/changes/04-reportes-y-chat-ia/` — Reportes Waze (5 min / <= 30 m) y Chat IA detrás de puerto hexagonal.
+
+Dentro de cada cambio encontrarás 4 piezas:
+- `proposal.md` — Alcance (qué entra y qué queda fuera).
+- `specs/` — Requisitos y escenarios de negocio que debe cumplir el sistema.
+- `design.md` — Arquitectura técnica, puertos y modelos.
+- `tasks.md` — Checklist de tareas divididas por capas (Dominio, Aplicación, Infraestructura, Flutter UI, Verificación).
+
+---
+
+## 4. Guía de OpenSpec para el equipo y para Antigravity
+
+> **Reglas obligatorias para Antigravity (Backend y Frontend):**
+> 1. **Al iniciar cualquier módulo:** carga el skill `openspec-apply-change` (o sigue `openspec/changes/<nombre-del-cambio>/`) y lee `proposal.md`, `specs/`, `design.md` y `tasks.md` antes de escribir código.
+> 2. **Respeta tu alcance:**
+>    - **Backend** implementa únicamente las capas de **Dominio, Aplicación, Infraestructura y Verificación** dentro de `backend/`.
+>    - **Frontend** implementa únicamente la capa de **Flutter UI** dentro de `frontend/` (revisando primero `aplicaciones/` como referencia visual/funcional).
+> 3. **Al completar una tarea:** marca `- [x]` en `tasks.md` **únicamente en las tareas de tu propia capa**.
+> 4. **Si cambia una decisión técnica o requisito:** usa el skill `openspec-update-change` para actualizar los `.md` del cambio antes de seguir.
+> 5. **No archives el cambio por tu cuenta:** el skill `openspec-archive-change` solo se ejecuta en `main` cuando **tanto Backend como Frontend** hayan completado todas sus tareas y pasado verificación.
+
+### Resumen rápido de cuándo usar cada comando/skill de OpenSpec
+
+| Situación | Comando / Skill | Quién lo usa |
+| :--- | :--- | :--- |
+| Empezar a programar un módulo (`01`, `02`, `03`, `04`) | `/openspec-apply-change <cambio>` (`openspec-apply-change`) | Backend (capas 1, 2, 3, 5) y Frontend (capa 4) |
+| Dudas o análisis antes de tocar código | `/openspec-explore` (`openspec-explore`) | Cualquiera de los dos |
+| Cambió un requisito o diseño durante el desarrollo | `/openspec-update-change` (`openspec-update-change`) | Quien proponga el ajuste (coordinando antes) |
+| Terminaron Backend + Frontend de un cambio y ya está en `main` | `/openspec-archive-change <cambio>` (`openspec-archive-change`) | Uno de los dos en `main` tras el merge |
+| Crear una funcionalidad nueva fuera de los 4 cambios actuales | `/openspec-propose` (`openspec-propose`) | Cuando se acuerde un nuevo módulo post-MVP |
+
