@@ -32,12 +32,13 @@ class BarraSegmentadaBusveeret<T> extends StatelessWidget {
     final esOscuro = tema.brightness == Brightness.dark;
 
     final fondoContenedor = esOscuro
-        ? ColoresBusveeret.superficieCabina
+        ? const Color(0xFF10161D)
         : const Color(0xFFE9EEF3);
     final fondoActivo = esOscuro
-        ? ColoresBusveeret.rutaCianCabina
+        ? ColoresBusveeret.superficieVariante
         : ColoresBusveeret.superficieClara;
-    final textoActivo = esOscuro ? ColoresBusveeret.asfalto : ColoresBusveeret.tinta;
+    final textoActivo =
+        esOscuro ? ColoresBusveeret.tintaClara : ColoresBusveeret.tinta;
     final textoInactivo = esOscuro
         ? ColoresBusveeret.tintaClaraSecundaria
         : ColoresBusveeret.tintaSecundaria;
@@ -46,8 +47,10 @@ class BarraSegmentadaBusveeret<T> extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: fondoContenedor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: tema.colorScheme.outline.withValues(alpha: 0.7)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: tema.colorScheme.outline.withValues(alpha: 0.65),
+        ),
       ),
       child: Row(
         children: opciones.map((opcion) {
@@ -62,7 +65,13 @@ class BarraSegmentadaBusveeret<T> extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
                 decoration: BoxDecoration(
                   color: seleccionada ? fondoActivo : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(10),
+                  border: seleccionada && esOscuro
+                      ? Border.all(
+                          color: ColoresBusveeret.rutaCianCabina
+                              .withValues(alpha: 0.35),
+                        )
+                      : null,
                 ),
                 alignment: Alignment.center,
                 child: Text(

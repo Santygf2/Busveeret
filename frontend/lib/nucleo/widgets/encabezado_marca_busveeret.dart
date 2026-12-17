@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Marca compacta inspirada en señalética de ruta: trazo cian + nombre Busveeret.
+import '../../app/tema/colores_busveeret.dart';
+
+/// Encabezado oficial de marca BusVeeret con el logo real de la aplicación
+/// enmarcado en su halo cian neón (`#00E5FF`).
 class EncabezadoMarcaBusveeret extends StatelessWidget {
   const EncabezadoMarcaBusveeret({
     super.key,
@@ -17,22 +20,37 @@ class EncabezadoMarcaBusveeret extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 24,
-          height: 5,
+          width: 34,
+          height: 34,
+          padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            color: acento,
-            borderRadius: BorderRadius.circular(3),
+            shape: BoxShape.circle,
+            color: ColoresBusveeret.superficieCabina,
+            border: Border.all(
+              color: acento.withValues(alpha: 0.45),
+              width: 1.2,
+            ),
+          ),
+          child: ClipOval(
+            child: Image.asset(
+              'assets/imagenes/busveeret_logo.png',
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Icon(
+                Icons.directions_bus_rounded,
+                size: 18,
+                color: acento,
+              ),
+            ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         Text(
-          'Busveeret',
+          'BusVeeret',
           style: tema.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.2,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
           ),
         ),
-        const SizedBox(width: 8),
         if (accionDerecha != null) ...[
           const SizedBox(width: 8),
           Expanded(

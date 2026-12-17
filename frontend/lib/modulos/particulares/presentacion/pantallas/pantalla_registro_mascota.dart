@@ -243,12 +243,12 @@ class _PantallaRegistroMascotaState
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: ColoresBusveeret.superficieClara,
-                        borderRadius: BorderRadius.circular(12),
+                        color: tema.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: _fotoCarnet != null
                               ? ColoresBusveeret.operacionVerde
-                              : ColoresBusveeret.bordeClaro,
+                              : tema.colorScheme.outline,
                         ),
                       ),
                       child: Row(

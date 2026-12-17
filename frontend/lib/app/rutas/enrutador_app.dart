@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../modulos/autenticacion/presentacion/pantallas/cascaron_pasajero_busveeret.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_acceso.dart';
+import '../../modulos/autenticacion/presentacion/pantallas/pantalla_bienvenida_busveeret.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_certificados_particular.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_panel_usuario.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_registro_empresa.dart';
@@ -12,18 +14,28 @@ import '../../modulos/flota_bus/presentacion/pantallas/pantalla_pasajero_bus.dar
 import '../../modulos/particulares/presentacion/pantallas/pantalla_conductor_particular.dart';
 import '../../modulos/particulares/presentacion/pantallas/pantalla_pasajero_particular.dart';
 import '../../modulos/particulares/presentacion/pantallas/pantalla_registro_mascota.dart';
+import '../../modulos/reportes_ia/presentacion/pantallas/pantalla_alertas_waze.dart';
 import '../../modulos/reportes_ia/presentacion/pantallas/pantalla_chat_ia.dart';
 import '../../modulos/superadmin/presentacion/pantallas/pantalla_panel_superadmin.dart';
 import 'rutas_app.dart';
 
-/// Enrutador principal de Busveeret.
+/// Controla si la app arranca con el video oficial `bus_intro.mp4`.
+/// En producción es `true`; en pruebas específicas de flujo puede sobrescribirse a `false`.
+final proveedorMostrarSplash = Provider<bool>((ref) => true);
+
+/// Enrutador principal de BusVeeret.
 final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
+  final mostrarSplash = ref.watch(proveedorMostrarSplash);
   return GoRouter(
-    initialLocation: RutasApp.acceso,
+    initialLocation: mostrarSplash ? RutasApp.splash : RutasApp.acceso,
     routes: [
       GoRoute(
         path: RutasApp.inicio,
-        redirect: (_, _) => RutasApp.acceso,
+        redirect: (_, _) => mostrarSplash ? RutasApp.splash : RutasApp.acceso,
+      ),
+      GoRoute(
+        path: RutasApp.splash,
+        builder: (context, state) => const PantallaBienvenidaBusveeret(),
       ),
       GoRoute(
         path: RutasApp.acceso,
@@ -36,24 +48,67 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: RutasApp.accesoEmpresa,
+        builder: (context, state) => const PantallaAcceso(
+          perfilInicial: PerfilAcceso.empresa,
+        ),
+      ),
+      GoRoute(
         path: RutasApp.registroEmpresa,
         builder: (context, state) => const PantallaRegistroEmpresa(),
       ),
-      GoRoute(
-        path: RutasApp.panelPasajero,
-        builder: (context, state) => const PantallaPanelUsuario(),
-      ),
-      GoRoute(
-        path: RutasApp.pasajeroBuses,
-        builder: (context, state) => const PantallaPasajeroBus(),
-      ),
-      GoRoute(
-        path: RutasApp.pasajeroParticular,
-        builder: (context, state) => const PantallaPasajeroParticular(),
-      ),
-      GoRoute(
-        path: RutasApp.chatIaTransporte,
-        builder: (context, state) => const PantallaChatIaTransporte(),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navegacionShell) => CascaronPasajeroBusveeret(
+          navegacionShell: navegacionShell,
+        ),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RutasApp.pasajeroBuses,
+                builder: (context, state) => const PantallaPasajeroBus(
+                  mostrarAppBar: false,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RutasApp.pasajeroParticular,
+                builder: (context, state) => const PantallaPasajeroParticular(
+                  mostrarAppBar: false,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RutasApp.chatIaTransporte,
+                builder: (context, state) => const PantallaChatIaTransporte(
+                  mostrarAppBar: false,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RutasApp.pasajeroAlertas,
+                builder: (context, state) => const PantallaAlertasWaze(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: RutasApp.panelPasajero,
+                builder: (context, state) => const PantallaPanelUsuario(),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: RutasApp.registroMascota,
