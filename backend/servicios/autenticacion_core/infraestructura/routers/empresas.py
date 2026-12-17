@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Header, status
 
+from compartido.infraestructura.persistencia import BaseDatosPostgres
 from compartido.dominio.excepciones import ErrorAutorizacion
 from compartido.dominio.roles import RolUsuario
 from compartido.infraestructura.seguridad_jwt import DatosTokenJWT
@@ -145,10 +146,15 @@ async def recibir_webhook_wompi(
         pasarela_pago=contenedor.pasarela_pago,
         configuracion=contenedor.configuracion,
     )
-    resultado = await caso_uso.ejecutar(
-        payload=payload,
-        encabezado_checksum=x_event_checksum,
-    )
+    async def procesar():
+        return await caso_uso.ejecutar(payload=payload, encabezado_checksum=x_event_checksum)
+
+    if isinstance(contenedor.base_datos, BaseDatosPostgres):
+        async with contenedor.base_datos.transaccion() as conexion:
+            await conexion.execute("SELECT pg_advisory_xact_lock(19740627)")
+            resultado = await procesar()
+    else:
+        resultado = await procesar()
     return WebhookWompiRespuesta(
         referencia_pago=resultado.referencia_pago,
         estado_suscripcion=resultado.estado_suscripcion,

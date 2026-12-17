@@ -1,6 +1,8 @@
 """Configuración centralizada de los microservicios de Busveeret."""
 
 from functools import lru_cache
+from typing import Literal
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +13,7 @@ class Configuracion(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     entorno: str = "desarrollo"
@@ -30,10 +33,23 @@ class Configuracion(BaseSettings):
     jwt_dias_refresco: int = 7
 
     # OTP
-    otp_ttl_segundos: int = 300
-    otp_longitud: int = 6
+    otp_ttl_segundos: int = Field(300, gt=0, le=900)
+    otp_longitud: int = Field(6, ge=6, le=8)
+    otp_reenvio_segundos: int = Field(30, ge=1, le=300)
+    otp_intentos_maximos: int = Field(5, ge=1, le=10)
+    otp_modo_entrega: Literal["local", "smtp"] = "local"
+    smtp_host: str = ""
+    smtp_puerto: int = Field(587, ge=1, le=65535)
+    smtp_seguridad: Literal["starttls", "tls"] = "starttls"
+    smtp_usuario: str = ""
+    smtp_contrasena: str = ""
+    smtp_remitente: str = ""
+    smtp_nombre_remitente: str = "Busveeret"
+    smtp_timeout_segundos: float = Field(10.0, gt=0, le=30)
 
     # Pasarela Wompi (Colombia)
+    wompi_habilitado: bool = True
+    wompi_verificar_transaccion: bool = False
     wompi_url_base: str = "https://sandbox.wompi.co/v1"
     wompi_llave_publica: str = "pub_test_reemplazar"
     wompi_llave_privada: str = "prv_test_reemplazar"
@@ -49,6 +65,7 @@ class Configuracion(BaseSettings):
     oauth_modo_pruebas: bool = True
 
     # Almacenamiento de archivos
+    almacenamiento_url_base_mascotas: str = "http://localhost:8003/archivos"
     almacenamiento_proveedor: str = "local"
     almacenamiento_directorio_local: str = "./datos_locales/archivos"
     almacenamiento_url_base: str = "http://localhost:8001/archivos"
@@ -65,7 +82,7 @@ class Configuracion(BaseSettings):
     # Asistente IA de Transporte (Puerto Hexagonal: gemini | ollama_opensource)
     ia_proveedor: str = "gemini"
     gemini_api_key: str = ""
-    gemini_modelo: str = "gemini-2.0-flash"
+    gemini_modelo: str = "gemini-3.5-flash-lite"
     gemini_url_base: str = "https://generativelanguage.googleapis.com/v1beta"
     ollama_url_base: str = "http://localhost:11434"
     ollama_modelo: str = "qwen2.5:7b"

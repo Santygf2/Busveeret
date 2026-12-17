@@ -1,6 +1,9 @@
 """Adaptador OAuth para verificación de tokens de Google y Apple."""
 
-import httpx
+from functools import lru_cache
+
+from anyio import to_thread
+import jwt
 
 from compartido.configuracion import Configuracion
 from compartido.dominio.excepciones import ErrorAutenticacion, ErrorIntegracionExterna
@@ -20,12 +23,71 @@ class AdaptadorProveedorOAuth(PuertoProveedorOAuth):
         if self._configuracion.oauth_modo_pruebas:
             return self._verificar_token_sandbox(proveedor, token_id)
 
-        if proveedor == "google":
-            return await self._verificar_google_real(token_id)
+        proveedores = {
+            "google": (
+                self._configuracion.oauth_google_client_id,
+                ("https://accounts.google.com", "accounts.google.com"),
+                "https://www.googleapis.com/oauth2/v3/certs",
+            ),
+            "apple": (
+                self._configuracion.oauth_apple_client_id,
+                ("https://appleid.apple.com",),
+                "https://appleid.apple.com/auth/keys",
+            ),
+        }
+        if proveedor not in proveedores:
+            raise ErrorAutenticacion("Proveedor OAuth no válido.", codigo="TOKEN_OAUTH_INVALIDO")
+        audiencia, emisores, url_claves = proveedores[proveedor]
+        if not audiencia:
+            raise ErrorIntegracionExterna(
+                "El proveedor OAuth no tiene un identificador de cliente configurado.",
+                codigo="OAUTH_PROVEEDOR_NO_CONFIGURADO",
+            )
+        try:
+            datos = await to_thread.run_sync(
+                self._validar_firma, token_id, audiencia, emisores, url_claves
+            )
+        except jwt.PyJWKClientConnectionError:
+            raise ErrorIntegracionExterna(
+                "El proveedor OAuth no está disponible temporalmente.",
+                codigo="OAUTH_PROVEEDOR_NO_DISPONIBLE",
+            ) from None
+        except jwt.InvalidAudienceError:
+            raise ErrorAutenticacion(
+                "El token OAuth no corresponde a esta aplicación.",
+                codigo="OAUTH_AUDIENCIA_INVALIDA",
+            ) from None
+        except jwt.PyJWTError:
+            raise ErrorAutenticacion(
+                "Token OAuth inválido o expirado.", codigo="TOKEN_OAUTH_INVALIDO"
+            ) from None
 
-        raise ErrorIntegracionExterna(
-            "La verificación OAuth productiva para Apple requiere configurar JWKS de Apple.",
-            codigo="OAUTH_APPLE_NO_CONFIGURADO",
+        correo = datos.get("email")
+        if not isinstance(correo, str) or not correo.strip() or datos.get("email_verified") not in (True, "true"):
+            raise ErrorAutenticacion(
+                "El proveedor OAuth no confirmó el correo.", codigo="OAUTH_CORREO_NO_VERIFICADO"
+            )
+        return DatosUsuarioOAuth(
+            proveedor=proveedor,
+            proveedor_usuario_id=datos["sub"],
+            correo=correo.strip().lower(),
+            nombre_completo=str(datos.get("name") or correo),
+        )
+
+    @staticmethod
+    def _validar_firma(
+        token_id: str, audiencia: str, emisores: tuple[str, ...], url_claves: str
+    ) -> dict:
+        if jwt.get_unverified_header(token_id).get("alg") != "RS256":
+            raise jwt.InvalidAlgorithmError()
+        clave = _cliente_claves(url_claves).get_signing_key_from_jwt(token_id)
+        return jwt.decode(
+            token_id,
+            clave.key,
+            algorithms=["RS256"],
+            audience=audiencia,
+            issuer=emisores,
+            options={"require": ["iss", "aud", "exp", "iat", "sub"]},
         )
 
     @staticmethod
@@ -44,28 +106,7 @@ class AdaptadorProveedorOAuth(PuertoProveedorOAuth):
             nombre_completo=":".join(partes[3:]).strip(),
         )
 
-    async def _verificar_google_real(self, token_id: str) -> DatosUsuarioOAuth:
-        url = "https://oauth2.googleapis.com/tokeninfo"
-        async with httpx.AsyncClient(timeout=10.0) as cliente:
-            respuesta = await cliente.get(url, params={"id_token": token_id})
 
-        if respuesta.status_code != 200:
-            raise ErrorAutenticacion(
-                "Token ID de Google inválido o expirado.",
-                codigo="TOKEN_OAUTH_INVALIDO",
-            )
-
-        datos = respuesta.json()
-        aud = datos.get("aud")
-        if self._configuracion.oauth_google_client_id and aud != self._configuracion.oauth_google_client_id:
-            raise ErrorAutenticacion(
-                "El token de Google no corresponde a esta aplicación.",
-                codigo="OAUTH_AUDIENCIA_INVALIDA",
-            )
-
-        return DatosUsuarioOAuth(
-            proveedor="google",
-            proveedor_usuario_id=str(datos["sub"]),
-            correo=str(datos["email"]).strip().lower(),
-            nombre_completo=str(datos.get("name", datos["email"])),
-        )
+@lru_cache(maxsize=2)
+def _cliente_claves(url: str) -> jwt.PyJWKClient:
+    return jwt.PyJWKClient(url, timeout=5)

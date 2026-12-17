@@ -55,7 +55,7 @@ class AdaptadorOSRMValhalla(PuertoCalculoETA):
             f"{lon_origen},{lat_origen};{lon_destino},{lat_destino}"
         )
         async with httpx.AsyncClient(timeout=3.0) as cliente:
-            respuesta = await cliente.get(url, params={"overview": "false"})
+            respuesta = await cliente.get(url, params={"overview": "false", "radiuses": "300;300"})
             respuesta.raise_for_status()
             datos = respuesta.json()
 
