@@ -9,19 +9,24 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets('renderiza el Splash oficial de BusVeeret y permite omitir hacia acceso',
+  testWidgets(
+      'renderiza la pantalla de bienvenida BusVeeret con 3 apartados y navega a Usuario',
       (tester) async {
     await tester.pumpWidget(
       const ProviderScope(
         child: AplicacionBusveeret(),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 1300));
 
-    expect(find.text('BusVeeret'), findsOneWidget);
-    expect(find.text('Omitir'), findsOneWidget);
+    expect(find.text('Ubica. Sigue. Viaja.'), findsOneWidget);
+    expect(find.text('Usuario'), findsOneWidget);
+    expect(find.text('Conductor'), findsOneWidget);
+    expect(find.text('Empresa'), findsOneWidget);
+    expect(find.text('Inicia sesión'), findsOneWidget);
 
-    await tester.tap(find.text('Omitir'));
+    await tester.ensureVisible(find.text('Usuario'));
+    await tester.tap(find.text('Usuario'));
     await tester.pumpAndSettle();
 
     expect(find.text('Ingresa a tu ruta'), findsOneWidget);
