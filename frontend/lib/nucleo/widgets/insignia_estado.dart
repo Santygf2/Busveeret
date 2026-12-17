@@ -70,11 +70,15 @@ class InsigniaEstado extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          Text(
-            texto,
-            style: tema.textTheme.labelMedium?.copyWith(
-              color: colorTexto,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              texto,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: tema.textTheme.labelMedium?.copyWith(
+                color: colorTexto,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],

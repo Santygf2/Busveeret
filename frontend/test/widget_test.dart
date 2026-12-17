@@ -8,7 +8,8 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets('renderiza la aplicación base de Busveeret', (tester) async {
+  testWidgets('renderiza la pantalla inicial de acceso multi-rol de Busveeret',
+      (tester) async {
     await tester.pumpWidget(
       const ProviderScope(
         child: AplicacionBusveeret(),
@@ -17,6 +18,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Busveeret'), findsOneWidget);
-    expect(find.text('Sistema base de interfaz listo'), findsOneWidget);
+    expect(find.text('Ingresa a tu ruta'), findsOneWidget);
+    expect(find.text('Pasajero'), findsOneWidget);
+    expect(find.text('Empresa'), findsOneWidget);
+    expect(find.text('Conductor bus'), findsOneWidget);
   });
 }
