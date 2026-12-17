@@ -87,6 +87,29 @@ class PantallaPanelUsuario extends ConsumerWidget {
                       icono: Icons.directions_bus_rounded,
                       alPresionar: () => context.push(RutasApp.pasajeroBuses),
                     ),
+                    const SizedBox(height: 10),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Buscar viaje particular',
+                      variante: VarianteBotonBusveeret.secundario,
+                      icono: Icons.directions_car_outlined,
+                      alPresionar: () =>
+                          context.push(RutasApp.pasajeroParticular),
+                    ),
+                    const SizedBox(height: 10),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Registrar mascota',
+                      variante: VarianteBotonBusveeret.secundario,
+                      icono: Icons.pets_rounded,
+                      alPresionar: () => context.push(RutasApp.registroMascota),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 16),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Gestionar rutas particulares',
+                      icono: Icons.directions_car_outlined,
+                      alPresionar: () =>
+                          context.push(RutasApp.gestionConductorParticular),
+                    ),
                   ],
                   const SizedBox(height: 28),
                   BotonAccionBusveeret(
