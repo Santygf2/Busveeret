@@ -11,7 +11,7 @@ Este repositorio utiliza **Spec-Driven Development (OpenSpec)** y está dividido
 | `backend/` | **Backend (Arquitectura Hexagonal + FastAPI)** | Solo editar desde el flujo de Backend. **Frontend NO debe crear ni modificar archivos aquí.** |
 | `frontend/` | **Frontend (App multiplataforma Flutter)** | Solo editar desde el flujo de Frontend. **Backend NO debe crear ni modificar archivos aquí.** |
 | `openspec/` | **Compartida (Especificaciones OpenSpec)** | Fuente única de verdad. Solo modificar si se acuerda un cambio de especificación. |
-| `aplicaciones/` | **Solo lectura (Referencia)** | Proyectos base (`BusVeeret` y `BusVeeret-iOS`) para ingeniería inversa. **No modificar.** |
+| `aplicaciones/` | **Solo lectura (Referencia local)** | Proyectos base (`BusVeeret` y `BusVeeret-iOS`) para ingeniería inversa. **No modificar.** Están en `.gitignore`: cada integrante puede clonarlos localmente dentro de `aplicaciones/` si desea usarlos de muestra. |
 
 > **Nota para Antigravity / asistentes de IA:**
 > - Si estás trabajando en el **Frontend (Flutter)**, trabaja **exclusivamente dentro de `frontend/`**. Lee `openspec/` y los contratos OpenAPI/Swagger de `backend/` como referencia, pero **no modifiques** archivos en `backend/` ni en `aplicaciones/`.

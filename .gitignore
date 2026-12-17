@@ -51,3 +51,7 @@ datos_locales/
 minio_data/
 mongo_data/
 redis_data/
+
+# === Repositorios de referencia local (clonar manualmente en aplicaciones/ si se desean) ===
+aplicaciones/BusVeeret/
+aplicaciones/BusVeeret-iOS/
