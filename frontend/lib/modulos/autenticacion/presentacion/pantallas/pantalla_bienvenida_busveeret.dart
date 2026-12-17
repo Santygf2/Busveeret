@@ -255,20 +255,43 @@ class _PantallaBienvenidaBusveeretState
                                             children: [
                                               AnimatedBuilder(
                                                 animation: _controladorPulso,
-                                                builder: (_, _) {
-                                                  return SizedBox(
-                                                    width: 148,
-                                                    height: 44,
-                                                    child: CustomPaint(
-                                                      painter:
-                                                          _PintorSiluetaBusBrillante(
-                                                        intensidadPulso:
-                                                            _controladorPulso
-                                                                .value,
-                                                      ),
+                                                builder: (_, child) {
+                                                  final pulso = Curves.easeInOut
+                                                      .transform(
+                                                    _controladorPulso.value,
+                                                  );
+                                                  return Container(
+                                                    height: 76,
+                                                    decoration: BoxDecoration(
+                                                      boxShadow: [
+                                                        BoxShadow(
+                                                          color: const Color(
+                                                            0xFF4BA3FF,
+                                                          ).withValues(
+                                                            alpha:
+                                                                0.14 + 0.10 * pulso,
+                                                          ),
+                                                          blurRadius: 24,
+                                                          spreadRadius: -4,
+                                                        ),
+                                                      ],
                                                     ),
+                                                    child: child,
                                                   );
                                                 },
+                                                child: Image.asset(
+                                                  'assets/imagenes/veeret_watermark_logo.png',
+                                                  height: 76,
+                                                  fit: BoxFit.contain,
+                                                  filterQuality:
+                                                      FilterQuality.high,
+                                                  errorBuilder: (_, _, _) =>
+                                                      const Icon(
+                                                    Icons.directions_bus_rounded,
+                                                    size: 46,
+                                                    color: Color(0xFF4BA3FF),
+                                                  ),
+                                                ),
                                               ),
                                               const SizedBox(height: 8),
                                               Text.rich(
@@ -566,87 +589,6 @@ class _PintorBokehNocturno extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Silueta minimalista brillante de un bus moderno de perfil en trazo blanco/cian.
-class _PintorSiluetaBusBrillante extends CustomPainter {
-  const _PintorSiluetaBusBrillante({required this.intensidadPulso});
-
-  final double intensidadPulso;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final techoYFrente = Path()
-      ..moveTo(w * 0.10, h * 0.72)
-      ..lineTo(w * 0.12, h * 0.34)
-      ..quadraticBezierTo(w * 0.14, h * 0.18, w * 0.28, h * 0.18)
-      ..lineTo(w * 0.74, h * 0.18)
-      ..quadraticBezierTo(w * 0.88, h * 0.18, w * 0.92, h * 0.44)
-      ..lineTo(w * 0.94, h * 0.68)
-      ..quadraticBezierTo(w * 0.94, h * 0.76, w * 0.85, h * 0.76)
-      ..lineTo(w * 0.78, h * 0.76);
-
-    final chasis = Path()
-      ..moveTo(w * 0.20, h * 0.76)
-      ..lineTo(w * 0.66, h * 0.76);
-
-    final ventana = Path()
-      ..moveTo(w * 0.24, h * 0.44)
-      ..lineTo(w * 0.84, h * 0.44);
-
-    final pincelGlow = Paint()
-      ..color = const Color(0xFF4BA3FF)
-          .withValues(alpha: 0.32 + 0.18 * intensidadPulso)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-
-    final pincelNucleo = Paint()
-      ..shader = const LinearGradient(
-        colors: [
-          Color(0xFF7DD3FC),
-          Color(0xFFFFFFFF),
-          Color(0xFF4BA3FF),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, w, h))
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final pincelDetalle = Paint()
-      ..color = const Color(0xFFBCE3FF).withValues(alpha: 0.75)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawPath(techoYFrente, pincelGlow);
-    canvas.drawPath(techoYFrente, pincelNucleo);
-    canvas.drawPath(chasis, pincelGlow);
-    canvas.drawPath(chasis, pincelNucleo);
-    canvas.drawPath(ventana, pincelDetalle);
-
-    for (final cx in [w * 0.26, w * 0.73]) {
-      final centro = Offset(cx, h * 0.76);
-      canvas.drawCircle(
-        centro,
-        h * 0.13,
-        Paint()
-          ..color = const Color(0xFFE0F2FE)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.7,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PintorSiluetaBusBrillante oldDelegate) =>
-      oldDelegate.intensidadPulso != intensidadPulso;
 }
 
 /// Botón píldora simétrico con tipografía recta nítida y doble efecto al clic:
