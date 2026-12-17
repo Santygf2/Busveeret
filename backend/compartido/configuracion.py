@@ -63,6 +63,16 @@ class Configuracion(BaseSettings):
     ruteo_velocidad_fallback_kmh: float = 22.0
     ruteo_usar_fallback_local: bool = True
 
+    # Asistente IA de Transporte (Puerto Hexagonal: gemini | ollama_opensource)
+    ia_proveedor: str = "gemini"
+    gemini_api_key: str = ""
+    gemini_modelo: str = "gemini-2.0-flash"
+    gemini_url_base: str = "https://generativelanguage.googleapis.com/v1beta"
+    ollama_url_base: str = "http://localhost:11434"
+    ollama_modelo: str = "qwen2.5:7b"
+    ia_rate_limit_por_minuto: int = 15
+    ia_timeout_segundos: float = 15.0
+
     @property
     def lista_origenes_cors(self) -> list[str]:
         if self.cors_origenes.strip() == "*":

@@ -23,6 +23,9 @@ $env:MODO_MEMORIA="true"
 
 # Módulo 03 (Viajes Particulares, Mascotas y Cupos Atómicos) -> http://127.0.0.1:8003/docs
 .\.venv\Scripts\uvicorn.exe servicios.viajes_particulares.main:app --reload --port 8003
+
+# Módulo 04 (Reportes Waze 5 min / 30 m y Chat IA) -> http://127.0.0.1:8004/docs
+.\.venv\Scripts\uvicorn.exe servicios.reportes_chat_ia.main:app --reload --port 8004
 ```
 
 ## Ejecución de pruebas
