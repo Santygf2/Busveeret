@@ -10,7 +10,7 @@ void main() {
   });
 
   testWidgets(
-      'renderiza la pantalla de bienvenida BusVeeret con 3 apartados y navega a Usuario',
+      'renderiza la bienvenida con Usuario y Empresa, y al tocar Usuario despliega las 3 opciones sobre el video',
       (tester) async {
     await tester.pumpWidget(
       const ProviderScope(
@@ -21,12 +21,20 @@ void main() {
 
     expect(find.text('Ubica. Sigue. Viaja.'), findsOneWidget);
     expect(find.text('Usuario'), findsOneWidget);
-    expect(find.text('Conductor'), findsOneWidget);
     expect(find.text('Empresa'), findsOneWidget);
-    expect(find.text('Inicia sesión'), findsOneWidget);
+    expect(find.text('Conductor'), findsNothing);
 
     await tester.ensureVisible(find.text('Usuario'));
     await tester.tap(find.text('Usuario'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Pasajero'), findsOneWidget);
+    expect(find.text('Conductor bus'), findsOneWidget);
+    expect(find.text('Conductor particular'), findsOneWidget);
+    expect(find.text('Volver'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Pasajero'));
+    await tester.tap(find.text('Pasajero'));
     await tester.pumpAndSettle();
 
     expect(find.text('Ingresa a tu ruta'), findsOneWidget);
