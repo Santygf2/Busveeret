@@ -20,6 +20,9 @@ $env:MODO_MEMORIA="true"
 
 # Módulo 02 (Flota Bus, GTFS-RT, WebSockets) -> http://127.0.0.1:8002/docs
 .\.venv\Scripts\uvicorn.exe servicios.flota_bus_gtfs.main:app --reload --port 8002
+
+# Módulo 03 (Viajes Particulares, Mascotas y Cupos Atómicos) -> http://127.0.0.1:8003/docs
+.\.venv\Scripts\uvicorn.exe servicios.viajes_particulares.main:app --reload --port 8003
 ```
 
 ## Ejecución de pruebas
