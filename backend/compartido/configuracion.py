@@ -57,6 +57,12 @@ class Configuracion(BaseSettings):
     # CORS
     cors_origenes: str = "*"
 
+    # Motor de ruteo Open Source (OSRM o Valhalla)
+    ruteo_motor: str = "osrm"  # osrm | valhalla
+    ruteo_url_base: str = "http://localhost:5000"
+    ruteo_velocidad_fallback_kmh: float = 22.0
+    ruteo_usar_fallback_local: bool = True
+
     @property
     def lista_origenes_cors(self) -> list[str]:
         if self.cors_origenes.strip() == "*":

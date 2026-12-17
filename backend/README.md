@@ -10,17 +10,17 @@ Este directorio contiene los 4 microservicios del MVP de **Busveeret**, estructu
 - `servicios/viajes_particulares/` (puerto `8003`): Módulo 03 — Viajes particulares, mascotas con carnet y cupos atómicos.
 - `servicios/reportes_chat_ia/` (puerto `8004`): Módulo 04 — Reportes tipo Waze (5 min / <= 30 m) y Chat IA hexagonal.
 
-## Ejecución local rápida (Módulo 01)
+## Ejecución local rápida (sin instalar MongoDB ni Redis)
 
 ```powershell
 cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn servicios.autenticacion_core.main:app --reload --port 8001
-```
+$env:MODO_MEMORIA="true"
+# Módulo 01 (Auth, Empresas Wompi, SuperAdmin) -> http://127.0.0.1:8001/docs
+.\.venv\Scripts\uvicorn.exe servicios.autenticacion_core.main:app --reload --port 8001
 
-Swagger UI (OpenAPI en español): `http://localhost:8001/docs`
+# Módulo 02 (Flota Bus, GTFS-RT, WebSockets) -> http://127.0.0.1:8002/docs
+.\.venv\Scripts\uvicorn.exe servicios.flota_bus_gtfs.main:app --reload --port 8002
+```
 
 ## Ejecución de pruebas
 
