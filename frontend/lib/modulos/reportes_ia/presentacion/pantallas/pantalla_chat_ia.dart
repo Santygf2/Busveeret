@@ -25,7 +25,12 @@ class _TurnoChat {
 
 /// Pantalla de Chat IA exclusivamente acotado a transporte y rutas reales (Tarea 4.3).
 class PantallaChatIaTransporte extends ConsumerStatefulWidget {
-  const PantallaChatIaTransporte({super.key});
+  const PantallaChatIaTransporte({
+    super.key,
+    this.mostrarAppBar = true,
+  });
+
+  final bool mostrarAppBar;
 
   @override
   ConsumerState<PantallaChatIaTransporte> createState() =>
@@ -119,15 +124,18 @@ class _PantallaChatIaTransporteState
     final tema = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: const Text('Asistente de rutas'),
-      ),
+      appBar: widget.mostrarAppBar
+          ? AppBar(
+              leading: IconButton(
+                tooltip: 'Volver',
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+              title: const Text('Asistente de rutas'),
+            )
+          : null,
       body: SafeArea(
+        bottom: widget.mostrarAppBar,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),

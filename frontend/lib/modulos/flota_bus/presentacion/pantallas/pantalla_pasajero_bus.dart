@@ -27,9 +27,11 @@ class PantallaPasajeroBus extends ConsumerStatefulWidget {
   const PantallaPasajeroBus({
     super.key,
     this.motorVoz,
+    this.mostrarAppBar = true,
   });
 
   final MotorAlertasVozBus? motorVoz;
+  final bool mostrarAppBar;
 
   @override
   ConsumerState<PantallaPasajeroBus> createState() =>
@@ -264,15 +266,18 @@ class _PantallaPasajeroBusState extends ConsumerState<PantallaPasajeroBus> {
         .toList();
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver al panel',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: const Text('Buses en tiempo real'),
-      ),
+      appBar: widget.mostrarAppBar
+          ? AppBar(
+              leading: IconButton(
+                tooltip: 'Volver al panel',
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+              title: const Text('Buses en tiempo real'),
+            )
+          : null,
       body: SafeArea(
+        bottom: widget.mostrarAppBar,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
