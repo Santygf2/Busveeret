@@ -22,6 +22,7 @@ from servicios.viajes_particulares.infraestructura.esquemas_http import (
     RespuestaReservaParticular,
     SolicitudReservaParticularHTTP,
 )
+from servicios.viajes_particulares.infraestructura.transacciones_reservas import confirmar_reserva
 
 router = APIRouter(prefix="/particulares/reservas", tags=["Reservas y Cupos Particulares"])
 
@@ -37,17 +38,18 @@ async def solicitar_reserva_endpoint(
     datos_token: DatosTokenJWT = Depends(requerir_roles(RolUsuario.PASAJERO)),
     contenedor: ContenedorParticular = Depends(obtener_contenedor),
 ) -> RespuestaReservaParticular:
-    reserva = await solicitar_reserva_particular(
-        repo_particulares=contenedor.repo_particulares,
-        repo_mascotas=contenedor.repo_mascotas,
-        notificaciones=contenedor.notificaciones,
-        pasajero_id=datos_token.usuario_id,
-        ruta_id=cuerpo.ruta_id,
-        cantidad_personas=cuerpo.cantidad_personas,
-        lleva_mascota=cuerpo.lleva_mascota,
-        mascota_id=cuerpo.mascota_id,
-        nota_pasajero=cuerpo.nota_pasajero,
-    )
+    async with confirmar_reserva(contenedor, ruta_id=cuerpo.ruta_id) as notificaciones:
+        reserva = await solicitar_reserva_particular(
+            repo_particulares=contenedor.repo_particulares,
+            repo_mascotas=contenedor.repo_mascotas,
+            notificaciones=notificaciones,
+            pasajero_id=datos_token.usuario_id,
+            ruta_id=cuerpo.ruta_id,
+            cantidad_personas=cuerpo.cantidad_personas,
+            lleva_mascota=cuerpo.lleva_mascota,
+            mascota_id=cuerpo.mascota_id,
+            nota_pasajero=cuerpo.nota_pasajero,
+        )
     return RespuestaReservaParticular.desde_entidad(reserva)
 
 
@@ -95,12 +97,13 @@ async def aceptar_reserva_endpoint(
     datos_token: DatosTokenJWT = Depends(requerir_roles(RolUsuario.CONDUCTOR_PARTICULAR)),
     contenedor: ContenedorParticular = Depends(obtener_contenedor),
 ) -> RespuestaAccionReserva:
-    reserva, ruta = await aceptar_reserva_particular(
-        repo_particulares=contenedor.repo_particulares,
-        notificaciones=contenedor.notificaciones,
-        conductor_id=datos_token.usuario_id,
-        reserva_id=reserva_id,
-    )
+    async with confirmar_reserva(contenedor, reserva_id=reserva_id) as notificaciones:
+        reserva, ruta = await aceptar_reserva_particular(
+            repo_particulares=contenedor.repo_particulares,
+            notificaciones=notificaciones,
+            conductor_id=datos_token.usuario_id,
+            reserva_id=reserva_id,
+        )
     return RespuestaAccionReserva(
         reserva=RespuestaReservaParticular.desde_entidad(reserva),
         cupos_disponibles_ruta=ruta.cupos_disponibles,
@@ -138,12 +141,13 @@ async def cancelar_reserva_endpoint(
     ),
     contenedor: ContenedorParticular = Depends(obtener_contenedor),
 ) -> RespuestaAccionReserva:
-    reserva, ruta = await cancelar_reserva_particular(
-        repo_particulares=contenedor.repo_particulares,
-        notificaciones=contenedor.notificaciones,
-        usuario_id=datos_token.usuario_id,
-        reserva_id=reserva_id,
-    )
+    async with confirmar_reserva(contenedor, reserva_id=reserva_id) as notificaciones:
+        reserva, ruta = await cancelar_reserva_particular(
+            repo_particulares=contenedor.repo_particulares,
+            notificaciones=notificaciones,
+            usuario_id=datos_token.usuario_id,
+            reserva_id=reserva_id,
+        )
     return RespuestaAccionReserva(
         reserva=RespuestaReservaParticular.desde_entidad(reserva),
         cupos_disponibles_ruta=ruta.cupos_disponibles if ruta else None,
@@ -160,12 +164,13 @@ async def registrar_descenso_endpoint(
     datos_token: DatosTokenJWT = Depends(requerir_roles(RolUsuario.CONDUCTOR_PARTICULAR)),
     contenedor: ContenedorParticular = Depends(obtener_contenedor),
 ) -> RespuestaAccionReserva:
-    reserva, ruta = await registrar_descenso_pasajero(
-        repo_particulares=contenedor.repo_particulares,
-        notificaciones=contenedor.notificaciones,
-        conductor_id=datos_token.usuario_id,
-        reserva_id=reserva_id,
-    )
+    async with confirmar_reserva(contenedor, reserva_id=reserva_id) as notificaciones:
+        reserva, ruta = await registrar_descenso_pasajero(
+            repo_particulares=contenedor.repo_particulares,
+            notificaciones=notificaciones,
+            conductor_id=datos_token.usuario_id,
+            reserva_id=reserva_id,
+        )
     return RespuestaAccionReserva(
         reserva=RespuestaReservaParticular.desde_entidad(reserva),
         cupos_disponibles_ruta=ruta.cupos_disponibles if ruta else None,

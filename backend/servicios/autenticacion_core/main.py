@@ -10,9 +10,6 @@ from compartido.configuracion import Configuracion, obtener_configuracion
 from compartido.infraestructura.manejadores_error import registrar_manejadores_excepciones
 from servicios.autenticacion_core.infraestructura.dependencias import ContenedorCore
 from servicios.autenticacion_core.infraestructura.esquemas_http import SaludRespuesta
-from servicios.autenticacion_core.infraestructura.repositorios_mongo import (
-    asegurar_indices_core,
-)
 from servicios.autenticacion_core.infraestructura.routers import (
     autenticacion,
     empresas,
@@ -30,11 +27,13 @@ def crear_aplicacion(
 
     @asynccontextmanager
     async def ciclo_vida(app: FastAPI) -> AsyncIterator[None]:
-        await asegurar_indices_core(contenedor_activo.mongo.base_datos)
-        yield
-        if contenedor is None:
-            contenedor_activo.mongo.cerrar()
-            await contenedor_activo.redis.cerrar()
+        try:
+            await contenedor_activo.base_datos.conectar()
+            yield
+        finally:
+            await contenedor_activo.base_datos.cerrar()
+            if contenedor is None:
+                await contenedor_activo.redis.cerrar()
 
     app = FastAPI(
         title="Busveeret — API Core, Autenticación Multi-rol, Wompi y SuperAdmin",

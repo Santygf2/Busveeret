@@ -8,9 +8,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from compartido.infraestructura.manejadores_error import registrar_manejadores_excepciones
 from servicios.reportes_chat_ia.infraestructura.dependencias import ContenedorReportesIA
-from servicios.reportes_chat_ia.infraestructura.repositorios_mongo import (
-    asegurar_indices_reportes,
-)
 from servicios.reportes_chat_ia.infraestructura.rutas_asistente_ia import (
     router as router_asistente_ia,
 )
@@ -27,10 +24,13 @@ def crear_aplicacion_reportes_ia(
 
     @asynccontextmanager
     async def ciclo_vida(_app: FastAPI) -> AsyncIterator[None]:
-        await asegurar_indices_reportes(contenedor_activo.mongo.base_datos)
-        yield
-        await contenedor_activo.redis.cerrar()
-        await contenedor_activo.mongo.cerrar()
+        try:
+            await contenedor_activo.base_datos.conectar()
+            yield
+        finally:
+            await contenedor_activo.base_datos.cerrar()
+            if contenedor is None:
+                await contenedor_activo.redis.cerrar()
 
     aplicacion = FastAPI(
         title="Busveeret — Servicio de Reportes Colaborativos y Chat IA",

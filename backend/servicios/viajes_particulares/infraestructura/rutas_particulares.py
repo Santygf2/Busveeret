@@ -1,6 +1,9 @@
 """Endpoints REST y WebSocket de vehículos y rutas particulares (`/particulares/*`)."""
 
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect, status
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Query, Request, WebSocket, WebSocketDisconnect, status
+from fastapi.routing import APIRoute
 
 from compartido.dominio.excepciones import ErrorNoEncontrado
 from compartido.dominio.roles import RolUsuario
@@ -32,8 +35,42 @@ from servicios.viajes_particulares.infraestructura.esquemas_http import (
     SolicitudPublicarRutaParticular,
     SolicitudRegistrarVehiculo,
 )
+from servicios.viajes_particulares.infraestructura.transacciones_reservas import confirmar_reserva
 
-router = APIRouter(prefix="/particulares", tags=["Rutas y Vehículos Particulares"])
+class RutaConAliasDeDestino(APIRoute):
+    """Acepta los parámetros de Flutter sin cambiar la validación ni OpenAPI."""
+
+    def get_route_handler(self):
+        manejar = super().get_route_handler()
+        if self.name != "buscar_rutas_compatibles_endpoint":
+            return manejar
+
+        async def manejar_busqueda(solicitud: Request):
+            consulta = solicitud.query_params
+            alias = [
+                (canonico, consulta[alternativo])
+                for canonico, alternativo in (
+                    ("destino_lat", "lat_destino"),
+                    ("destino_lon", "lon_destino"),
+                )
+                if canonico not in consulta and alternativo in consulta
+            ]
+            if alias:
+                alcance = {
+                    **solicitud.scope,
+                    "query_string": urlencode([*consulta.multi_items(), *alias]).encode("ascii"),
+                }
+                solicitud = Request(alcance, receive=solicitud.receive)
+            return await manejar(solicitud)
+
+        return manejar_busqueda
+
+
+router = APIRouter(
+    prefix="/particulares",
+    tags=["Rutas y Vehículos Particulares"],
+    route_class=RutaConAliasDeDestino,
+)
 
 
 @router.post(
@@ -239,12 +276,13 @@ async def finalizar_ruta_endpoint(
     datos_token: DatosTokenJWT = Depends(requerir_roles(RolUsuario.CONDUCTOR_PARTICULAR)),
     contenedor: ContenedorParticular = Depends(obtener_contenedor),
 ) -> dict[str, object]:
-    ruta, cerradas = await finalizar_ruta_particular(
-        repo=contenedor.repo_particulares,
-        notificaciones=contenedor.notificaciones,
-        conductor_id=datos_token.usuario_id,
-        ruta_id=ruta_id,
-    )
+    async with confirmar_reserva(contenedor, ruta_id=ruta_id) as notificaciones:
+        ruta, cerradas = await finalizar_ruta_particular(
+            repo=contenedor.repo_particulares,
+            notificaciones=notificaciones,
+            conductor_id=datos_token.usuario_id,
+            ruta_id=ruta_id,
+        )
     return {
         "ruta": RespuestaRutaParticular.desde_entidad(ruta),
         "reservas_cerradas": cerradas,

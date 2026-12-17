@@ -1,6 +1,6 @@
 # Busveeret — Guía de Estructura y Trabajo en Equipo
 
-Este repositorio utiliza **Spec-Driven Development (OpenSpec)** y está dividido por responsabilidades para que el equipo (y sus asistentes de IA / Antigravity) pueda trabajar en paralelo **sin conflictos al hacer `git merge`**.
+Este repositorio utiliza **Spec-Driven Development (OpenSpec)** y está dividido por responsabilidades para que el equipo (y sus asistentes de IA: **Antigravity** y **Codex**) pueda trabajar en paralelo **sin conflictos al hacer `git merge`**.
 
 ---
 
@@ -13,7 +13,8 @@ Este repositorio utiliza **Spec-Driven Development (OpenSpec)** y está dividido
 | `openspec/` | **Compartida (Especificaciones OpenSpec)** | Fuente única de verdad. Solo modificar si se acuerda un cambio de especificación. |
 | `aplicaciones/` | **Solo lectura (Referencia local)** | Proyectos base (`BusVeeret` y `BusVeeret-iOS`) para ingeniería inversa. **No modificar.** Están en `.gitignore`: cada integrante puede clonarlos localmente dentro de `aplicaciones/` si desea usarlos de muestra. |
 
-> **Nota para Antigravity / asistentes de IA:**
+> **Nota para Antigravity, Codex y asistentes de IA:**
+> - Lee siempre `AGENTS.md` en la raíz (y `backend/AGENTS.md` si trabajas en el backend).
 > - Si estás trabajando en el **Frontend (Flutter)**, trabaja **exclusivamente dentro de `frontend/`**. Lee `openspec/` y los contratos OpenAPI/Swagger de `backend/` como referencia, pero **no modifiques** archivos en `backend/` ni en `aplicaciones/`.
 > - Si estás trabajando en el **Backend (FastAPI)**, trabaja **exclusivamente dentro de `backend/`**. Lee `openspec/` y `aplicaciones/` como referencia, pero **no modifiques** archivos en `frontend/` ni en `aplicaciones/`.
 
@@ -47,9 +48,11 @@ Dentro de cada cambio encontrarás 4 piezas:
 
 ---
 
-## 4. Guía de OpenSpec para el equipo y para Antigravity
+## 4. Guía de OpenSpec para el equipo, Antigravity y Codex
 
-> **Reglas obligatorias para Antigravity (Backend y Frontend):**
+Los skills de OpenSpec están instalados a nivel de proyecto en `.agents/skills/`, compatibles tanto con **Antigravity** (`/openspec-*`) como con **Codex** (`$openspec-*` en CLI/IDE o desde el menú **Skills** en Codex Desktop). Además, **Codex** lee automáticamente `AGENTS.md` y `backend/AGENTS.md`.
+
+> **Reglas obligatorias para Antigravity y Codex (Backend y Frontend):**
 > 1. **Al iniciar cualquier módulo:** carga el skill `openspec-apply-change` (o sigue `openspec/changes/<nombre-del-cambio>/`) y lee `proposal.md`, `specs/`, `design.md` y `tasks.md` antes de escribir código.
 > 2. **Respeta tu alcance:**
 >    - **Backend** implementa únicamente las capas de **Dominio, Aplicación, Infraestructura y Verificación** dentro de `backend/`.
@@ -60,11 +63,11 @@ Dentro de cada cambio encontrarás 4 piezas:
 
 ### Resumen rápido de cuándo usar cada comando/skill de OpenSpec
 
-| Situación | Comando / Skill | Quién lo usa |
-| :--- | :--- | :--- |
-| Empezar a programar un módulo (`01`, `02`, `03`, `04`) | `/openspec-apply-change <cambio>` (`openspec-apply-change`) | Backend (capas 1, 2, 3, 5) y Frontend (capa 4) |
-| Dudas o análisis antes de tocar código | `/openspec-explore` (`openspec-explore`) | Cualquiera de los dos |
-| Cambió un requisito o diseño durante el desarrollo | `/openspec-update-change` (`openspec-update-change`) | Quien proponga el ajuste (coordinando antes) |
-| Terminaron Backend + Frontend de un cambio y ya está en `main` | `/openspec-archive-change <cambio>` (`openspec-archive-change`) | Uno de los dos en `main` tras el merge |
-| Crear una funcionalidad nueva fuera de los 4 cambios actuales | `/openspec-propose` (`openspec-propose`) | Cuando se acuerde un nuevo módulo post-MVP |
+| Situación | Antigravity | Codex (CLI / IDE / App) | Quién lo usa |
+| :--- | :--- | :--- | :--- |
+| Empezar a programar un módulo (`01`, `02`, `03`, `04`) | `/openspec-apply-change <cambio>` | `$openspec-apply-change <cambio>` | Backend (capas 1, 2, 3, 5) y Frontend (capa 4) |
+| Dudas o análisis antes de tocar código | `/openspec-explore` | `$openspec-explore` | Cualquiera de los dos |
+| Cambió un requisito o diseño durante el desarrollo | `/openspec-update-change` | `$openspec-update-change` | Quien proponga el ajuste (coordinando antes) |
+| Terminaron Backend + Frontend de un cambio y ya está en `main` | `/openspec-archive-change <cambio>` | `$openspec-archive-change <cambio>` | Uno de los dos en `main` tras el merge |
+| Crear una funcionalidad nueva fuera de los 4 cambios actuales | `/openspec-propose` | `$openspec-propose` | Cuando se acuerde un nuevo módulo post-MVP |
 
