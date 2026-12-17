@@ -32,8 +32,16 @@ class EncabezadoMarcaBusveeret extends StatelessWidget {
             letterSpacing: -0.2,
           ),
         ),
-        const Spacer(),
-        ?accionDerecha,
+        const SizedBox(width: 8),
+        if (accionDerecha != null) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: accionDerecha!,
+            ),
+          ),
+        ],
       ],
     );
   }
