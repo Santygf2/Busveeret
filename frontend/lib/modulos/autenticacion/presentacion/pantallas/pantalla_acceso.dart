@@ -12,7 +12,6 @@ import '../../../../nucleo/validadores/validadores_formulario.dart';
 import '../../../../nucleo/widgets/barra_segmentada_busveeret.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/campo_entrada_busveeret.dart';
-import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../estado/controlador_sesion.dart';
 import '../../modelos/modelos_autenticacion.dart';
 import '../widgets/botones_oauth_busveeret.dart';
@@ -289,44 +288,29 @@ class _PantallaAccesoState extends ConsumerState<PantallaAcceso> {
               child: SafeArea(
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
+                    constraints: const BoxConstraints(maxWidth: 420),
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 22,
-                        vertical: 22,
+                        horizontal: 20,
+                        vertical: 24,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (ConfiguracionEntorno.usarModoSimulado)
-                            const Align(
-                              alignment: Alignment.centerRight,
-                              child: InsigniaEstado(
-                                texto: 'Entorno local',
-                                tono: TonoInsigniaEstado.informativo,
-                              ),
-                            ),
-                          const SizedBox(height: 12),
-                          // Emblema oficial BusVeeret (paridad con LoginScreen.kt)
+                          // Logo oficial BusVeeret con acabado sereno y limpio
                           Center(
                             child: Container(
-                              width: 88,
-                              height: 88,
-                              padding: const EdgeInsets.all(5),
+                              width: 72,
+                              height: 72,
+                              padding: const EdgeInsets.all(3),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: ColoresBusveeret.superficieCabina,
                                 border: Border.all(
-                                  color: ColoresBusveeret.rutaCianCabina,
-                                  width: 2,
+                                  color: ColoresBusveeret.rutaCianCabina
+                                      .withValues(alpha: 0.45),
+                                  width: 1.5,
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: ColoresBusveeret.rutaCianCabina
-                                        .withValues(alpha: 0.25),
-                                    blurRadius: 22,
-                                  ),
-                                ],
                               ),
                               child: ClipOval(
                                 child: Image.asset(
@@ -334,23 +318,23 @@ class _PantallaAccesoState extends ConsumerState<PantallaAcceso> {
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) => const Icon(
                                     Icons.directions_bus_rounded,
-                                    size: 40,
+                                    size: 34,
                                     color: ColoresBusveeret.rutaCianCabina,
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 14),
                           Text(
                             'BusVeeret',
                             textAlign: TextAlign.center,
-                            style: tema.textTheme.displayMedium?.copyWith(
+                            style: tema.textTheme.displaySmall?.copyWith(
                               color: ColoresBusveeret.tintaClara,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
                           Text(
                             _tituloPorPerfil(),
                             textAlign: TextAlign.center,
@@ -358,7 +342,7 @@ class _PantallaAccesoState extends ConsumerState<PantallaAcceso> {
                               color: ColoresBusveeret.rutaCianCabina,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
                           Text(
                             _subtituloPorPerfil(),
                             textAlign: TextAlign.center,
@@ -368,11 +352,10 @@ class _PantallaAccesoState extends ConsumerState<PantallaAcceso> {
                           Container(
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
-                              color: ColoresBusveeret.superficieCabina
-                                  .withValues(alpha: 0.85),
-                              borderRadius: BorderRadius.circular(28),
+                              color: ColoresBusveeret.superficieCabina,
+                              borderRadius: BorderRadius.circular(22),
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.10),
+                                color: ColoresBusveeret.bordeCabina,
                               ),
                             ),
                             child: Column(
