@@ -18,7 +18,7 @@
 - [x] 3.4 Exponer routers REST en español (`/autenticacion`, `/empresas`, `/superadmin`) con middlewares de autorización por rol.
 
 ## 4. Flutter UI (Flujos Base)
-- [ ] 4.1 Revisar `aplicaciones/BusVeeret-iOS` y `aplicaciones/BusVeeret` para extraer flujos y validaciones de login/registro reutilizables.
+- [x] 4.1 Revisar `aplicaciones/BusVeeret-iOS` y `aplicaciones/BusVeeret` para extraer flujos y validaciones de login/registro reutilizables.
 - [ ] 4.2 Construir pantallas de login multi-rol (Pasajero/Particular, Empresa con OTP/OAuth, Conductor de Bus con cédula + código).
 - [ ] 4.3 Construir selector de cambio de perfil (Pasajero <-> Conductor Particular) y flujo de carga de certificados.
 - [ ] 4.4 Construir pantalla de pago Wompi para empresas y panel in-app de aprobaciones para SuperAdmin.

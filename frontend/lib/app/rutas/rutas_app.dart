@@ -1,0 +1,14 @@
+/// Rutas de navegación en español para el cambio `01-arquitectura-core-y-auth`.
+abstract final class RutasApp {
+  static const String inicio = '/';
+  static const String acceso = '/acceso';
+  static const String accesoConductorBus = '/acceso/conductor-bus';
+  static const String registroEmpresa = '/acceso/registro-empresa';
+  static const String panelPasajero = '/pasajero';
+  static const String panelConductorParticular = '/conductor-particular';
+  static const String certificadosParticular = '/conductor-particular/certificados';
+  static const String panelConductorBus = '/conductor-bus';
+  static const String pagoWompiEmpresa = '/empresa/pago-wompi';
+  static const String panelEmpresa = '/empresa';
+  static const String panelSuperAdmin = '/superadmin';
+}

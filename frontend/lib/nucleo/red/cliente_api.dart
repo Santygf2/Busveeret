@@ -1,0 +1,141 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../configuracion/configuracion_entorno.dart';
+
+/// Error tipado para respuestas del backend FastAPI de Busveeret.
+class ExcepcionApi implements Exception {
+  const ExcepcionApi({
+    required this.mensaje,
+    this.codigoEstado,
+    this.codigoInterno,
+  });
+
+  final String mensaje;
+  final int? codigoEstado;
+  final String? codigoInterno;
+
+  @override
+  String toString() => mensaje;
+}
+
+/// Cliente HTTP base preparado para los routers REST en español del backend:
+/// `/autenticacion`, `/empresas` y `/superadmin`.
+class ClienteApi {
+  ClienteApi({
+    String? urlBase,
+    http.Client? clienteHttp,
+    this.obtenerTokenAcceso,
+  })  : _urlBase = (urlBase ?? ConfiguracionEntorno.urlBaseApi).replaceAll(RegExp(r'/$'), ''),
+        _clienteHttp = clienteHttp ?? http.Client();
+
+  final String _urlBase;
+  final http.Client _clienteHttp;
+  final String? Function()? obtenerTokenAcceso;
+
+  static const Duration _tiempoEspera = Duration(seconds: 20);
+
+  Map<String, String> _construirEncabezados({bool incluirAutorizacion = true}) {
+    final encabezados = <String, String>{
+      'Content-Type': 'application/json; charset=utf-8',
+      'Accept': 'application/json',
+    };
+    if (incluirAutorizacion) {
+      final token = obtenerTokenAcceso?.call();
+      if (token != null && token.isNotEmpty) {
+        encabezados['Authorization'] = 'Bearer $token';
+      }
+    }
+    return encabezados;
+  }
+
+  Future<Map<String, dynamic>> obtener(
+    String ruta, {
+    bool incluirAutorizacion = true,
+  }) async {
+    return _ejecutar(
+      () => _clienteHttp.get(
+        Uri.parse('$_urlBase$ruta'),
+        headers: _construirEncabezados(incluirAutorizacion: incluirAutorizacion),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> enviarPost(
+    String ruta, {
+    Map<String, dynamic>? cuerpo,
+    bool incluirAutorizacion = true,
+  }) async {
+    return _ejecutar(
+      () => _clienteHttp.post(
+        Uri.parse('$_urlBase$ruta'),
+        headers: _construirEncabezados(incluirAutorizacion: incluirAutorizacion),
+        body: cuerpo == null ? null : jsonEncode(cuerpo),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> enviarPatch(
+    String ruta, {
+    Map<String, dynamic>? cuerpo,
+    bool incluirAutorizacion = true,
+  }) async {
+    return _ejecutar(
+      () => _clienteHttp.patch(
+        Uri.parse('$_urlBase$ruta'),
+        headers: _construirEncabezados(incluirAutorizacion: incluirAutorizacion),
+        body: cuerpo == null ? null : jsonEncode(cuerpo),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> _ejecutar(
+    Future<http.Response> Function() solicitud,
+  ) async {
+    try {
+      final respuesta = await solicitud().timeout(_tiempoEspera);
+      final cuerpoDecodificado = _decodificarCuerpo(respuesta.body);
+
+      if (respuesta.statusCode >= 200 && respuesta.statusCode < 300) {
+        return cuerpoDecodificado;
+      }
+
+      final mensajeServidor = cuerpoDecodificado['detail']?.toString() ??
+          cuerpoDecodificado['mensaje']?.toString() ??
+          'No se pudo completar la solicitud (código ${respuesta.statusCode}).';
+
+      throw ExcepcionApi(
+        mensaje: mensajeServidor,
+        codigoEstado: respuesta.statusCode,
+        codigoInterno: cuerpoDecodificado['codigo']?.toString(),
+      );
+    } on TimeoutException {
+      throw const ExcepcionApi(
+        mensaje: 'El servidor tardó demasiado en responder. Verifica tu conexión e inténtalo de nuevo.',
+      );
+    } on ExcepcionApi {
+      rethrow;
+    } catch (_) {
+      throw const ExcepcionApi(
+        mensaje: 'No hubo conexión con el servidor. Revisa tu red e inténtalo de nuevo.',
+      );
+    }
+  }
+
+  Map<String, dynamic> _decodificarCuerpo(String cuerpoCrudo) {
+    if (cuerpoCrudo.trim().isEmpty) return const <String, dynamic>{};
+    try {
+      final decodificado = jsonDecode(cuerpoCrudo);
+      if (decodificado is Map<String, dynamic>) {
+        return decodificado;
+      }
+      return <String, dynamic>{'datos': decodificado};
+    } catch (_) {
+      return <String, dynamic>{'mensaje': cuerpoCrudo};
+    }
+  }
+
+  void cerrar() => _clienteHttp.close();
+}

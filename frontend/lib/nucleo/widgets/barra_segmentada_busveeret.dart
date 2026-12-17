@@ -1,0 +1,84 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/tema/colores_busveeret.dart';
+
+/// Opción individual para [BarraSegmentadaBusveeret].
+class OpcionSegmentada<T> {
+  const OpcionSegmentada({
+    required this.valor,
+    required this.etiqueta,
+  });
+
+  final T valor;
+  final String etiqueta;
+}
+
+/// Selector segmentado de un toque con indicador claro de opción activa.
+class BarraSegmentadaBusveeret<T> extends StatelessWidget {
+  const BarraSegmentadaBusveeret({
+    super.key,
+    required this.opciones,
+    required this.valorSeleccionado,
+    required this.alSeleccionar,
+  });
+
+  final List<OpcionSegmentada<T>> opciones;
+  final T valorSeleccionado;
+  final ValueChanged<T> alSeleccionar;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final esOscuro = tema.brightness == Brightness.dark;
+
+    final fondoContenedor = esOscuro
+        ? ColoresBusveeret.superficieCabina
+        : const Color(0xFFE9EEF3);
+    final fondoActivo = esOscuro
+        ? ColoresBusveeret.rutaCianCabina
+        : ColoresBusveeret.superficieClara;
+    final textoActivo = esOscuro ? ColoresBusveeret.asfalto : ColoresBusveeret.tinta;
+    final textoInactivo = esOscuro
+        ? ColoresBusveeret.tintaClaraSecundaria
+        : ColoresBusveeret.tintaSecundaria;
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: fondoContenedor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tema.colorScheme.outline.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        children: opciones.map((opcion) {
+          final seleccionada = opcion.valor == valorSeleccionado;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => alSeleccionar(opcion.valor),
+              behavior: HitTestBehavior.opaque,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOut,
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                decoration: BoxDecoration(
+                  color: seleccionada ? fondoActivo : Colors.transparent,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  opcion.etiqueta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tema.textTheme.labelMedium?.copyWith(
+                    color: seleccionada ? textoActivo : textoInactivo,
+                    fontWeight: seleccionada ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
