@@ -1,0 +1,30 @@
+# Backend Busveeret — Monorepo de Microservicios Hexagonales (FastAPI)
+
+Este directorio contiene los 4 microservicios del MVP de **Busveeret**, estructurados con **Arquitectura Hexagonal** (`dominio/`, `aplicacion/`, `infraestructura/`) y un paquete común `compartido/`.
+
+## Estructura
+
+- `compartido/`: configuración, excepciones de dominio, roles, seguridad JWT, clientes async de MongoDB (`Motor`) y Redis, almacenamiento de archivos y middlewares de autorización.
+- `servicios/autenticacion_core/` (puerto `8001`): Módulo 01 — Autenticación multi-rol, empresas, suscripción Wompi (COP) y panel SuperAdmin.
+- `servicios/flota_bus_gtfs/` (puerto `8002`): Módulo 02 — Flota de buses, GTFS estático/RT, OSRM/Valhalla y telemetría.
+- `servicios/viajes_particulares/` (puerto `8003`): Módulo 03 — Viajes particulares, mascotas con carnet y cupos atómicos.
+- `servicios/reportes_chat_ia/` (puerto `8004`): Módulo 04 — Reportes tipo Waze (5 min / <= 30 m) y Chat IA hexagonal.
+
+## Ejecución local rápida (Módulo 01)
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn servicios.autenticacion_core.main:app --reload --port 8001
+```
+
+Swagger UI (OpenAPI en español): `http://localhost:8001/docs`
+
+## Ejecución de pruebas
+
+```powershell
+cd backend
+.\.venv\Scripts\pytest.exe -v
+```

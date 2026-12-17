@@ -1,0 +1,11 @@
+[project]
+name = "busveeret-backend"
+version = "0.1.0"
+description = "Monorepo backend de microservicios hexagonales en FastAPI para Busveeret"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["servicios"]
