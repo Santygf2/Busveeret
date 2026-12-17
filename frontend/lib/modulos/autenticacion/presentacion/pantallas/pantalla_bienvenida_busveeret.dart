@@ -8,10 +8,10 @@ import '../../../../app/rutas/rutas_app.dart';
 
 /// Pantalla de bienvenida / inicio por primera vez de BusVeeret.
 ///
-/// Replica la estética de marco luminoso azul medianoche sobre video en bucle
-/// (`assets/video/intro_busveeret.mp4`), con silueta brillante de bus en
-/// `CustomPaint`, animaciones escalonadas y acceso directo a los 3 roles:
-/// **Usuario**, **Conductor** y **Empresa**.
+/// Reproduce el video una sola vez al entrar o recargar (sin bucle), mantiene
+/// el centro del video 100 % nítido sin velo azulado, dibuja el marco luminoso
+/// únicamente por el contorno (`CustomPaint` stroke) y presenta los 3 apartados
+/// (**Usuario**, **Conductor**, **Empresa**) con efecto ripple + escala al clic.
 class PantallaBienvenidaBusveeret extends StatefulWidget {
   const PantallaBienvenidaBusveeret({
     super.key,
@@ -54,7 +54,7 @@ class _PantallaBienvenidaBusveeretState
 
     _controladorEntrada = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1200),
+      duration: const Duration(milliseconds: 1100),
     );
 
     _opacidadMarco = CurvedAnimation(
@@ -94,7 +94,7 @@ class _PantallaBienvenidaBusveeretState
       curve: const Interval(0.54, 1.0, curve: Curves.easeOut),
     );
     _desplazamientoBotones = Tween<Offset>(
-      begin: const Offset(0, 0.18),
+      begin: const Offset(0, 0.16),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
@@ -105,17 +105,19 @@ class _PantallaBienvenidaBusveeretState
 
     _controladorPulso = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2600),
+      duration: const Duration(milliseconds: 2800),
     )..repeat(reverse: true);
 
     _controladorEntrada.forward();
 
     if (widget.habilitarVideo) {
-      _inicializarVideoEnBucle();
+      _inicializarVideoUnaVez();
     }
   }
 
-  Future<void> _inicializarVideoEnBucle() async {
+  /// Reproduce el video de entrada **una sola vez** (sin bucle), quedando
+  /// nítido en su fotograma final al terminar.
+  Future<void> _inicializarVideoUnaVez() async {
     final candidatos = <String>[
       widget.rutaVideo,
       ..._rutasVideoRespaldo.where((ruta) => ruta != widget.rutaVideo),
@@ -130,7 +132,7 @@ class _PantallaBienvenidaBusveeretState
           await candidato.dispose();
           return;
         }
-        await candidato.setLooping(true);
+        await candidato.setLooping(false);
         await candidato.setVolume(0);
         await candidato.play();
         setState(() {
@@ -159,49 +161,45 @@ class _PantallaBienvenidaBusveeretState
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Fallback elegante azul medianoche con luces bokeh suaves
-          const _FondoBokehMedianoche(),
+          // 1. Respaldo elegante azul medianoche con luces bokeh (solo visible si no hay video)
+          if (!_videoListo) const _FondoBokehMedianoche(),
 
-          // 2. Video de fondo en bucle (BoxFit.cover, sin sonido)
+          // 2. Video nítido (una sola reproducción al entrar/recargar, sin tinte encima)
           if (_videoListo && _controladorVideo != null)
-            AnimatedOpacity(
-              duration: const Duration(milliseconds: 500),
-              opacity: 1.0,
-              child: FittedBox(
-                fit: BoxFit.cover,
-                clipBehavior: Clip.hardEdge,
-                child: SizedBox(
-                  width: _controladorVideo!.value.size.width == 0
-                      ? 1112
-                      : _controladorVideo!.value.size.width,
-                  height: _controladorVideo!.value.size.height == 0
-                      ? 834
-                      : _controladorVideo!.value.size.height,
-                  child: VideoPlayer(_controladorVideo!),
-                ),
+            FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: _controladorVideo!.value.size.width == 0
+                    ? 1112
+                    : _controladorVideo!.value.size.width,
+                height: _controladorVideo!.value.size.height == 0
+                    ? 834
+                    : _controladorVideo!.value.size.height,
+                child: VideoPlayer(_controladorVideo!),
               ),
             ),
 
-          // 3. Velo degradado oscuro arriba y abajo para alto contraste
+          // 3. Velo neutro únicamente en bordes superior e inferior (centro 100 % limpio y nítido)
           IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.34, 0.62, 1.0],
+                  stops: const [0.0, 0.24, 0.66, 1.0],
                   colors: [
-                    const Color(0xFF040B16).withValues(alpha: 0.84),
-                    const Color(0xFF071528).withValues(alpha: 0.34),
-                    const Color(0xFF071528).withValues(alpha: 0.42),
-                    const Color(0xFF040B16).withValues(alpha: 0.92),
+                    Colors.black.withValues(alpha: 0.58),
+                    Colors.transparent,
+                    Colors.transparent,
+                    Colors.black.withValues(alpha: 0.72),
                   ],
                 ),
               ),
             ),
           ),
 
-          // 4. Marco luminoso interior con respiración sutil + contenido
+          // 4. Marco luminoso dibujado SOLO en el borde (sin teñir de azul el interior)
           SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -218,31 +216,13 @@ class _PantallaBienvenidaBusveeretState
                       builder: (context, child) {
                         final pulso = Curves.easeInOut
                             .transform(_controladorPulso.value);
-                        return Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(
-                              color: const Color(0xFFBCE3FF)
-                                  .withValues(alpha: 0.52 + 0.22 * pulso),
-                              width: 1.2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF3898FF)
-                                    .withValues(alpha: 0.22 + 0.14 * pulso),
-                                blurRadius: 18 + 8 * pulso,
-                                spreadRadius: 0.5,
-                              ),
-                              BoxShadow(
-                                color: const Color(0xFF1D6FFF)
-                                    .withValues(alpha: 0.16 + 0.10 * pulso),
-                                blurRadius: 34 + 10 * pulso,
-                                spreadRadius: 1.0,
-                              ),
-                            ],
+                        return CustomPaint(
+                          foregroundPainter: _PintorMarcoLuminoso(
+                            radio: 30,
+                            intensidadPulso: pulso,
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(29),
+                            borderRadius: BorderRadius.circular(30),
                             child: child,
                           ),
                         );
@@ -258,7 +238,7 @@ class _PantallaBienvenidaBusveeretState
                                 child: Padding(
                                   padding: const EdgeInsets.fromLTRB(
                                     22,
-                                    30,
+                                    28,
                                     22,
                                     22,
                                   ),
@@ -277,8 +257,8 @@ class _PantallaBienvenidaBusveeretState
                                                 animation: _controladorPulso,
                                                 builder: (_, _) {
                                                   return SizedBox(
-                                                    width: 156,
-                                                    height: 48,
+                                                    width: 148,
+                                                    height: 44,
                                                     child: CustomPaint(
                                                       painter:
                                                           _PintorSiluetaBusBrillante(
@@ -290,7 +270,7 @@ class _PantallaBienvenidaBusveeretState
                                                   );
                                                 },
                                               ),
-                                              const SizedBox(height: 10),
+                                              const SizedBox(height: 8),
                                               Text.rich(
                                                 TextSpan(
                                                   children: [
@@ -300,12 +280,12 @@ class _PantallaBienvenidaBusveeretState
                                                         color: const Color(
                                                           0xFFFFFFFF,
                                                         ),
-                                                        fontSize: 40,
+                                                        fontSize: 38,
                                                         fontWeight:
                                                             FontWeight.w800,
                                                         fontStyle:
                                                             FontStyle.italic,
-                                                        letterSpacing: -0.6,
+                                                        letterSpacing: -0.5,
                                                       ),
                                                     ),
                                                     TextSpan(
@@ -314,12 +294,12 @@ class _PantallaBienvenidaBusveeretState
                                                         color: const Color(
                                                           0xFF4BA3FF,
                                                         ),
-                                                        fontSize: 40,
+                                                        fontSize: 38,
                                                         fontWeight:
                                                             FontWeight.w800,
                                                         fontStyle:
                                                             FontStyle.italic,
-                                                        letterSpacing: -0.6,
+                                                        letterSpacing: -0.5,
                                                       ),
                                                     ),
                                                   ],
@@ -331,7 +311,7 @@ class _PantallaBienvenidaBusveeretState
                                         ),
                                       ),
 
-                                      // Eslogan, separador luminoso y subtítulo
+                                      // Eslogan, separador sutil y subtítulo
                                       FadeTransition(
                                         opacity: _opacidadTextos,
                                         child: SlideTransition(
@@ -347,10 +327,10 @@ class _PantallaBienvenidaBusveeretState
                                                       const Color(0xFFF1F5F9),
                                                   fontSize: 16,
                                                   fontWeight: FontWeight.w500,
-                                                  letterSpacing: 0.3,
+                                                  letterSpacing: 0.25,
                                                 ),
                                               ),
-                                              const SizedBox(height: 14),
+                                              const SizedBox(height: 12),
                                               Container(
                                                 width: 34,
                                                 height: 2.5,
@@ -359,23 +339,15 @@ class _PantallaBienvenidaBusveeretState
                                                       const Color(0xFF59A8FF),
                                                   borderRadius:
                                                       BorderRadius.circular(2),
-                                                  boxShadow: [
-                                                    BoxShadow(
-                                                      color: const Color(
-                                                        0xFF59A8FF,
-                                                      ).withValues(alpha: 0.65),
-                                                      blurRadius: 10,
-                                                    ),
-                                                  ],
                                                 ),
                                               ),
-                                              const SizedBox(height: 14),
+                                              const SizedBox(height: 12),
                                               Text(
                                                 'Rutas en vivo. Avisos al instante.\nTodo tu transporte en una sola app.',
                                                 textAlign: TextAlign.center,
                                                 style: GoogleFonts.barlow(
                                                   color:
-                                                      const Color(0xFFCBD5E1),
+                                                      const Color(0xFFE2E8F0),
                                                   fontSize: 14,
                                                   height: 1.45,
                                                   fontWeight: FontWeight.w400,
@@ -387,7 +359,7 @@ class _PantallaBienvenidaBusveeretState
                                       ),
 
                                       const Spacer(),
-                                      const SizedBox(height: 28),
+                                      const SizedBox(height: 24),
 
                                       // Zona inferior con los 3 apartados + pie
                                       FadeTransition(
@@ -420,7 +392,7 @@ class _PantallaBienvenidaBusveeretState
                                                   RutasApp.accesoEmpresa,
                                                 ),
                                               ),
-                                              const SizedBox(height: 18),
+                                              const SizedBox(height: 16),
                                               Wrap(
                                                 alignment: WrapAlignment.center,
                                                 crossAxisAlignment:
@@ -463,7 +435,7 @@ class _PantallaBienvenidaBusveeretState
                                                   ),
                                                 ],
                                               ),
-                                              const SizedBox(height: 16),
+                                              const SizedBox(height: 14),
                                               const _IndicadoresBienvenida(),
                                             ],
                                           ),
@@ -487,6 +459,51 @@ class _PantallaBienvenidaBusveeretState
       ),
     );
   }
+}
+
+/// Dibuja el borde luminoso únicamente como contorno (`PaintingStyle.stroke`)
+/// para no teñir de azul ni opacar los colores reales del video de fondo.
+class _PintorMarcoLuminoso extends CustomPainter {
+  const _PintorMarcoLuminoso({
+    required this.radio,
+    required this.intensidadPulso,
+  });
+
+  final double radio;
+  final double intensidadPulso;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radio),
+    );
+
+    // Resplandor exterior sutil SOLO en el trazo del borde
+    canvas.drawRRect(
+      rect,
+      Paint()
+        ..color = const Color(0xFF3898FF)
+            .withValues(alpha: 0.18 + 0.10 * intensidadPulso)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5.0
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+
+    // Borde fino cristalino de 1.1 px
+    canvas.drawRRect(
+      rect,
+      Paint()
+        ..color = const Color(0xFFBCE3FF)
+            .withValues(alpha: 0.42 + 0.16 * intensidadPulso)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorMarcoLuminoso oldDelegate) =>
+      oldDelegate.intensidadPulso != intensidadPulso;
 }
 
 /// Fondo azul medianoche con luces bokeh difuminadas como respaldo elegante
@@ -522,22 +539,17 @@ class _PintorBokehNocturno extends CustomPainter {
       (
         Offset(size.width * 0.45, size.height * 0.14),
         size.width * 0.34,
-        const Color(0xFF3898FF).withValues(alpha: 0.16),
+        const Color(0xFF3898FF).withValues(alpha: 0.14),
       ),
       (
         Offset(size.width * 0.86, size.height * 0.30),
         size.width * 0.24,
-        const Color(0xFF59A8FF).withValues(alpha: 0.14),
+        const Color(0xFF59A8FF).withValues(alpha: 0.12),
       ),
       (
         Offset(size.width * 0.14, size.height * 0.56),
         size.width * 0.22,
-        const Color(0xFF4BA3FF).withValues(alpha: 0.12),
-      ),
-      (
-        Offset(size.width * 0.80, size.height * 0.62),
-        size.width * 0.20,
-        const Color(0xFFBCE3FF).withValues(alpha: 0.10),
+        const Color(0xFF4BA3FF).withValues(alpha: 0.10),
       ),
     ];
 
@@ -567,7 +579,6 @@ class _PintorSiluetaBusBrillante extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    // Silueta aerodinámica del techo y frente de bus moderno
     final techoYFrente = Path()
       ..moveTo(w * 0.10, h * 0.72)
       ..lineTo(w * 0.12, h * 0.34)
@@ -578,27 +589,23 @@ class _PintorSiluetaBusBrillante extends CustomPainter {
       ..quadraticBezierTo(w * 0.94, h * 0.76, w * 0.85, h * 0.76)
       ..lineTo(w * 0.78, h * 0.76);
 
-    // Línea inferior luminosa de chasis + paso de ruedas
     final chasis = Path()
       ..moveTo(w * 0.20, h * 0.76)
       ..lineTo(w * 0.66, h * 0.76);
 
-    // Parabrisas y franja de ventanas estilizada
     final ventana = Path()
       ..moveTo(w * 0.24, h * 0.44)
       ..lineTo(w * 0.84, h * 0.44);
 
-    // Resplandor exterior difuminado (respira con intensidadPulso)
     final pincelGlow = Paint()
       ..color = const Color(0xFF4BA3FF)
-          .withValues(alpha: 0.42 + 0.24 * intensidadPulso)
+          .withValues(alpha: 0.32 + 0.18 * intensidadPulso)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 6.5
+      ..strokeWidth = 5.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
 
-    // Trazo principal blanco/cian nítido
     final pincelNucleo = Paint()
       ..shader = const LinearGradient(
         colors: [
@@ -608,14 +615,14 @@ class _PintorSiluetaBusBrillante extends CustomPainter {
         ],
       ).createShader(Rect.fromLTWH(0, 0, w, h))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
+      ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
     final pincelDetalle = Paint()
       ..color = const Color(0xFFBCE3FF).withValues(alpha: 0.75)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3
+      ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
 
     canvas.drawPath(techoYFrente, pincelGlow);
@@ -624,26 +631,15 @@ class _PintorSiluetaBusBrillante extends CustomPainter {
     canvas.drawPath(chasis, pincelNucleo);
     canvas.drawPath(ventana, pincelDetalle);
 
-    // Dos arcos sutiles de ruedas con halo cian
     for (final cx in [w * 0.26, w * 0.73]) {
       final centro = Offset(cx, h * 0.76);
       canvas.drawCircle(
         centro,
         h * 0.13,
         Paint()
-          ..color = const Color(0xFF3898FF)
-              .withValues(alpha: 0.35 + 0.2 * intensidadPulso)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.5
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-      );
-      canvas.drawCircle(
-        centro,
-        h * 0.13,
-        Paint()
           ..color = const Color(0xFFE0F2FE)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8,
+          ..strokeWidth = 1.7,
       );
     }
   }
@@ -653,7 +649,8 @@ class _PintorSiluetaBusBrillante extends CustomPainter {
       oldDelegate.intensidadPulso != intensidadPulso;
 }
 
-/// Botón píldora con micro-interacción táctil (escala y brillo al presionar).
+/// Botón píldora simétrico con tipografía recta nítida y doble efecto al clic:
+/// onda ripple (`InkWell`) + compresión táctil suave + destello de borde.
 class _BotonPildoraBienvenida extends StatefulWidget {
   const _BotonPildoraBienvenida({
     required this.etiqueta,
@@ -675,109 +672,105 @@ class _BotonPildoraBienvenidaState extends State<_BotonPildoraBienvenida> {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _presionado = true),
-      onTapCancel: () => setState(() => _presionado = false),
-      onTapUp: (_) {
-        setState(() => _presionado = false);
-        HapticFeedback.selectionClick();
-        widget.alPresionar();
-      },
-      child: AnimatedScale(
-        scale: _presionado ? 0.975 : 1.0,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOut,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: 48,
-          decoration: widget.esPrimario
-              ? BoxDecoration(
-                  borderRadius: BorderRadius.circular(30),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0xFF2484FF),
-                      Color(0xFF0B52DE),
-                    ],
-                  ),
-                  border: Border.all(
-                    color: const Color(0xFF93C5FD)
-                        .withValues(alpha: _presionado ? 0.75 : 0.42),
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF1D6FFF)
-                          .withValues(alpha: _presionado ? 0.52 : 0.36),
-                      blurRadius: _presionado ? 18 : 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                )
-              : BoxDecoration(
-                  borderRadius: BorderRadius.circular(30),
-                  color: Color.fromRGBO(
-                    11,
-                    31,
-                    61,
-                    _presionado ? 0.88 : 0.72,
-                  ),
-                  border: Border.all(
-                    color: const Color(0xFF5AA9FF)
-                        .withValues(alpha: _presionado ? 1.0 : 0.78),
-                    width: 1,
-                  ),
+    final radio = BorderRadius.circular(30);
+
+    return AnimatedScale(
+      scale: _presionado ? 0.965 : 1.0,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOutCubic,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        height: 48,
+        decoration: widget.esPrimario
+            ? BoxDecoration(
+                borderRadius: radio,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: _presionado
+                      ? const [Color(0xFF3A94FF), Color(0xFF1460EA)]
+                      : const [Color(0xFF2484FF), Color(0xFF0B52DE)],
                 ),
-          child: Stack(
-            children: [
-              // Reflejo superior sutil en el botón principal
-              if (widget.esPrimario)
-                Positioned(
-                  top: 1,
-                  left: 22,
-                  right: 22,
-                  height: 14,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white.withValues(alpha: 0.24),
-                          Colors.white.withValues(alpha: 0.0),
-                        ],
-                      ),
-                    ),
-                  ),
+                border: Border.all(
+                  color: const Color(0xFF93C5FD)
+                      .withValues(alpha: _presionado ? 0.80 : 0.38),
+                  width: 1,
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 22),
-                    Expanded(
-                      child: Text(
-                        widget.etiqueta,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.barlow(
-                          color: Colors.white,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: Colors.white,
-                      size: 19,
-                    ),
-                  ],
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF1D6FFF)
+                        .withValues(alpha: _presionado ? 0.45 : 0.28),
+                    blurRadius: _presionado ? 16 : 12,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              )
+            : BoxDecoration(
+                borderRadius: radio,
+                color: Color.fromRGBO(
+                  11,
+                  26,
+                  48,
+                  _presionado ? 0.88 : 0.72,
+                ),
+                border: Border.all(
+                  color: const Color(0xFF5AA9FF)
+                      .withValues(alpha: _presionado ? 0.95 : 0.65),
+                  width: 1,
                 ),
               ),
-            ],
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radio,
+            splashColor: Colors.white.withValues(alpha: 0.22),
+            highlightColor: Colors.white.withValues(alpha: 0.10),
+            onHighlightChanged: (activo) {
+              if (_presionado != activo) {
+                setState(() => _presionado = activo);
+              }
+            },
+            onTap: () {
+              HapticFeedback.selectionClick();
+              widget.alPresionar();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const SizedBox(width: 20),
+                  Expanded(
+                    child: Text(
+                      widget.etiqueta,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.barlow(
+                        color: Colors.white,
+                        fontSize: 16,
+                        height: 1.0,
+                        fontStyle: FontStyle.normal,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ),
+                  AnimatedSlide(
+                    offset: _presionado ? const Offset(0.18, 0) : Offset.zero,
+                    duration: const Duration(milliseconds: 120),
+                    child: const SizedBox(
+                      width: 20,
+                      child: Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
