@@ -16,7 +16,7 @@ context: |
 
 rules:
   proposal:
-    - Indicar explícitamente qué queda dentro del alcance del cambio y qué queda fuera (ej. Mascotas, Paquetes, Red Social y Empleo fuera del MVP).
+    - Indicar explícitamente qué queda dentro del alcance del cambio y qué queda fuera (ej. módulo independiente de Mascotas, Paquetes, Red Social y Empleo fuera del MVP; viajar con mascota dentro de Particular sí forma parte del MVP).
   design:
     - Definir los puertos, adaptadores y fronteras del microservicio bajo Arquitectura Hexagonal y el esquema de colecciones/índices en MongoDB.
   tasks:
