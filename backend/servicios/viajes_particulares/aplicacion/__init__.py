@@ -1,1 +1,1 @@
-"""Capa de aplicación (casos de uso)."""
+"""Capa de aplicacion (casos de uso)."""
