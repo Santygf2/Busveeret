@@ -63,7 +63,7 @@ class ContenedorParticular:
             almacenamiento_externo
             or AdaptadorAlmacenamientoLocal(
                 directorio_base=self.configuracion.almacenamiento_directorio_local,
-                url_base=self.configuracion.almacenamiento_url_base,
+                url_base=self.configuracion.almacenamiento_url_base_mascotas,
             )
         )
 

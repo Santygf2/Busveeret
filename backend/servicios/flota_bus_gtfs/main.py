@@ -6,6 +6,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from compartido.infraestructura.arranque import conectar_dependencias
+from compartido.infraestructura.arranque import conectar_dependencias
 from compartido.configuracion import Configuracion, obtener_configuracion
 from compartido.infraestructura.manejadores_error import registrar_manejadores_excepciones
 from servicios.flota_bus_gtfs.infraestructura.dependencias import ContenedorFlota
@@ -27,7 +29,7 @@ def crear_aplicacion(
     @asynccontextmanager
     async def ciclo_vida(app: FastAPI) -> AsyncIterator[None]:
         try:
-            await contenedor_activo.base_datos.conectar()
+            await conectar_dependencias(contenedor_activo, "flota_bus_gtfs")
             yield
         finally:
             await contenedor_activo.base_datos.cerrar()

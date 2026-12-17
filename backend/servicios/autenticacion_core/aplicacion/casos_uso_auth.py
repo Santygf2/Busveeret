@@ -84,8 +84,7 @@ class SolicitarCodigoOTP:
         codigo = "".join(secrets.choice("0123456789") for _ in range(longitud))
         ttl = self._configuracion.otp_ttl_segundos
 
-        await self._almacen_otp.guardar_otp(correo_limpio, codigo, ttl)
-        await self._notificador_otp.enviar_codigo_otp(correo_limpio, codigo, ttl)
+        await self._almacen_otp.emitir_otp(correo_limpio, codigo, ttl, self._notificador_otp)
         return ttl
 
 
