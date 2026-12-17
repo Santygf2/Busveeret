@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from compartido.configuracion import Configuracion, obtener_configuracion
 from compartido.dominio.excepciones import ErrorAutenticacion, ErrorAutorizacion
 from compartido.dominio.roles import RolUsuario
-from compartido.infraestructura.mongodb import ConexionMongoDB
+from compartido.infraestructura.persistencia import BaseDatosMemoria, BaseDatosPostgres
 from compartido.infraestructura.redis_cliente import ConexionRedis
 from compartido.infraestructura.seguridad_jwt import DatosTokenJWT, GestorJWT
 from servicios.flota_bus_gtfs.dominio.puertos import (
@@ -25,8 +25,8 @@ from servicios.flota_bus_gtfs.infraestructura.adaptador_osrm_valhalla import (
 from servicios.flota_bus_gtfs.infraestructura.adaptador_redis_pubsub import (
     AdaptadorRedisTiempoReal,
 )
-from servicios.flota_bus_gtfs.infraestructura.repositorios_mongo import (
-    RepositorioFlotaMongo,
+from servicios.flota_bus_gtfs.infraestructura.repositorios_postgres import (
+    RepositorioFlotaPostgres,
 )
 
 esquema_bearer = HTTPBearer(auto_error=False)
@@ -43,19 +43,12 @@ class ContenedorFlota:
         calculador_eta_externo: PuertoCalculoETA | None = None,
     ) -> None:
         self.configuracion = configuracion or obtener_configuracion()
-        self.mongo = ConexionMongoDB(
-            uri=self.configuracion.mongodb_uri,
-            nombre_base_datos=self.configuracion.mongodb_base_datos,
-        )
         if base_datos_externa is not None:
-            self.mongo.usar_base_datos_externa(base_datos_externa)
+            self.base_datos = base_datos_externa
         elif self.configuracion.modo_memoria:
-            from mongomock_motor import AsyncMongoMockClient
-
-            cliente_mock = AsyncMongoMockClient()
-            self.mongo.usar_base_datos_externa(
-                cliente_mock[self.configuracion.mongodb_base_datos]
-            )
+            self.base_datos = BaseDatosMemoria()
+        else:
+            self.base_datos = BaseDatosPostgres(self.configuracion.database_url)
 
         self.redis = ConexionRedis(url=self.configuracion.redis_url)
         if cliente_redis_externo is not None:
@@ -75,7 +68,7 @@ class ContenedorFlota:
 
     @property
     def repo_flota(self) -> PuertoRepositorioFlota:
-        return RepositorioFlotaMongo(self.mongo.base_datos)
+        return RepositorioFlotaPostgres(self.base_datos)
 
     @property
     def publicador_tiempo_real(self) -> PuertoPublicadorTiempoReal:

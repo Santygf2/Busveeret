@@ -1,4 +1,4 @@
-"""5.2 Pruebas de integración con MongoDB/Redis de endpoints REST y webhooks en sandbox Wompi."""
+"""5.2 Pruebas de integración con persistencia en memoria y Redis simulado de endpoints REST y webhooks en sandbox Wompi."""
 
 import pytest
 
@@ -110,7 +110,7 @@ async def test_flujo_certificados_superadmin_y_alternancia_perfil(contexto_integ
     cliente = contexto_integracion["cliente"]
     contenedor = contexto_integracion["contenedor"]
 
-    # Crear cuenta SuperAdmin directamente en MongoDB
+    # Crear cuenta SuperAdmin directamente en memoria
     superadmin = Usuario(
         correo="superadmin@busveeret.co",
         nombre_completo="SuperAdmin Busveeret",

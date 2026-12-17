@@ -5,14 +5,11 @@ from datetime import datetime, timedelta, timezone
 import fakeredis.aioredis
 import httpx
 import pytest
-from mongomock_motor import AsyncMongoMockClient
+from compartido.infraestructura.persistencia import BaseDatosMemoria
 
 from compartido.configuracion import Configuracion
 from compartido.dominio.roles import RolUsuario
 from servicios.reportes_chat_ia.infraestructura.dependencias import ContenedorReportesIA
-from servicios.reportes_chat_ia.infraestructura.repositorios_mongo import (
-    asegurar_indices_reportes,
-)
 from servicios.reportes_chat_ia.main import crear_aplicacion_reportes_ia
 
 
@@ -23,9 +20,7 @@ async def _construir_entorno(ia_proveedor: str = "gemini", rate_limit: int = 15)
         gemini_api_key="",
         ia_rate_limit_por_minuto=rate_limit,
     )
-    cliente_mongo = AsyncMongoMockClient()
-    bd = cliente_mongo["busveeret_reportes_ia_test"]
-    await asegurar_indices_reportes(bd)
+    bd = BaseDatosMemoria()
 
     redis_fake = fakeredis.aioredis.FakeRedis(decode_responses=True)
     contenedor = ContenedorReportesIA(
@@ -159,7 +154,7 @@ async def test_flujo_reportes_conductor_y_pasajero_5_min_30_m() -> None:
         assert ev_mov.status_code == 200
         assert ev_mov.json()["descartados"] == 1
 
-        doc_falso = await bd["reportes_incidentes"].find_one({"_id": falso_id})
+        doc_falso = await bd["reportes_incidentes"].obtener({"id": falso_id})
         assert doc_falso["estado"] == "descartado"
 
     await redis_fake.aclose()
@@ -172,9 +167,9 @@ async def test_contrato_asistente_ia_transporte_guardrail_y_cambio_adaptador() -
     app_gemini, bd_gemini, redis_gemini, _, headers_gemini = await _construir_entorno(
         ia_proveedor="gemini", rate_limit=3
     )
-    await bd_gemini["rutas_bus"].insert_one(
+    await bd_gemini["rutas_bus"].insertar(
         {
-            "_id": "ruta-101",
+            "id": "ruta-101",
             "nombre": "Circular Sur 101",
             "origen": "Envigado",
             "destino": "Estación Poblado",
@@ -199,7 +194,7 @@ async def test_contrato_asistente_ia_transporte_guardrail_y_cambio_adaptador() -
     ) as cliente:
         h_pas = headers_gemini("pas-ia-1", RolUsuario.PASAJERO)
 
-        # 1. Consulta válida de transporte -> usa parada real de MongoDB
+        # 1. Consulta válida de transporte -> usa parada real de la base en memoria
         r_ok = await cliente.post(
             "/asistente-ia/consultar",
             json={
@@ -260,9 +255,9 @@ async def test_contrato_asistente_ia_transporte_guardrail_y_cambio_adaptador() -
     app_ollama, bd_ollama, redis_ollama, _, headers_ollama = await _construir_entorno(
         ia_proveedor="ollama_opensource"
     )
-    await bd_ollama["rutas_bus"].insert_one(
+    await bd_ollama["rutas_bus"].insertar(
         {
-            "_id": "ruta-202",
+            "id": "ruta-202",
             "nombre": "Expreso Norte 202",
             "origen": "Bello",
             "destino": "Centro",

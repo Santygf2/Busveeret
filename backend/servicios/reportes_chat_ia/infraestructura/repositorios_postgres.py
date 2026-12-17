@@ -1,37 +1,24 @@
-"""Repositorio MongoDB (Motor) para reportes colaborativos y contexto GTFS (Módulo 04)."""
+"""Repositorio PostgreSQL/PostGIS para reportes colaborativos y contexto GTFS (Módulo 04)."""
 
 from datetime import datetime, timezone
 from typing import Any
 
-from pymongo import GEOSPHERE, ReturnDocument
+from compartido.infraestructura.persistencia import ConflictoUnicidad
+
 
 from servicios.reportes_chat_ia.dominio.entidades import (
     ContextoRutaParada,
     EstadoReporte,
     OrigenReporte,
     ReporteIncidente,
-    distancia_haversine_metros,
 )
 from servicios.reportes_chat_ia.dominio.puertos import PuertoRepositorioReportes
-
-
-async def asegurar_indices_reportes(base_datos: Any) -> None:
-    """Crea índices en `reportes_incidentes` para consultas por ruta, viaje y ubicación."""
-    await base_datos["reportes_incidentes"].create_index(
-        [("ruta_id", 1), ("estado", 1)], name="idx_reportes_ruta_estado"
-    )
-    await base_datos["reportes_incidentes"].create_index(
-        [("viaje_bus_id", 1), ("estado", 1)], name="idx_reportes_viaje_estado"
-    )
-    await base_datos["reportes_incidentes"].create_index(
-        [("ubicacion", GEOSPHERE)], name="idx_reportes_ubicacion_2dsphere"
-    )
 
 
 def _doc_a_reporte(doc: dict[str, Any]) -> ReporteIncidente:
     coords = (doc.get("ubicacion") or {}).get("coordinates") or [0.0, 0.0]
     return ReporteIncidente(
-        id=doc["_id"],
+        id=doc["id"],
         viaje_bus_id=doc["viaje_bus_id"],
         ruta_id=doc["ruta_id"],
         empresa_id=doc.get("empresa_id"),
@@ -49,8 +36,8 @@ def _doc_a_reporte(doc: dict[str, Any]) -> ReporteIncidente:
     )
 
 
-class RepositorioReportesMongo(PuertoRepositorioReportes):
-    """Adaptador MongoDB para reportes Waze y lectura de rutas/paradas GTFS."""
+class RepositorioReportesPostgres(PuertoRepositorioReportes):
+    """Adaptador PostgreSQL para reportes Waze y lectura de rutas/paradas GTFS."""
 
     def __init__(self, base_datos: Any) -> None:
         self._col = base_datos["reportes_incidentes"]
@@ -58,7 +45,7 @@ class RepositorioReportesMongo(PuertoRepositorioReportes):
 
     async def crear_reporte(self, reporte: ReporteIncidente) -> ReporteIncidente:
         doc = {
-            "_id": reporte.id,
+            "id": reporte.id,
             "viaje_bus_id": reporte.viaje_bus_id,
             "ruta_id": reporte.ruta_id,
             "empresa_id": reporte.empresa_id,
@@ -76,11 +63,11 @@ class RepositorioReportesMongo(PuertoRepositorioReportes):
             "actualizado_en": reporte.actualizado_en,
             "activado_en": reporte.activado_en,
         }
-        await self._col.insert_one(doc)
+        await self._col.insertar(doc)
         return reporte
 
     async def obtener_reporte_por_id(self, reporte_id: str) -> ReporteIncidente | None:
-        doc = await self._col.find_one({"_id": reporte_id})
+        doc = await self._col.obtener({"id": reporte_id})
         return _doc_a_reporte(doc) if doc else None
 
     async def actualizar_estado_reporte(
@@ -99,39 +86,43 @@ class RepositorioReportesMongo(PuertoRepositorioReportes):
         if activado_en is not None:
             cambios["activado_en"] = activado_en
 
-        doc = await self._col.find_one_and_update(
-            {"_id": reporte_id},
-            {"$set": cambios},
-            return_document=ReturnDocument.AFTER,
+        doc = await self._col.actualizar_una(
+            {"id": reporte_id},
+            cambios,
         )
         return _doc_a_reporte(doc) if doc else None
 
-    async def listar_reportes_activos_ruta(self, ruta_id: str) -> list[ReporteIncidente]:
-        cursor = self._col.find({"ruta_id": ruta_id, "estado": EstadoReporte.ACTIVO.value})
-        docs = await cursor.to_list(length=100)
+    async def listar_reportes_activos_ruta(
+        self, ruta_id: str
+    ) -> list[ReporteIncidente]:
+        docs = await self._col.listar(
+            {"ruta_id": ruta_id, "estado": EstadoReporte.ACTIVO.value}, limite=100
+        )
         return [_doc_a_reporte(d) for d in docs]
 
-    async def listar_reportes_pendientes_viaje(self, viaje_bus_id: str) -> list[ReporteIncidente]:
-        cursor = self._col.find(
+    async def listar_reportes_pendientes_viaje(
+        self, viaje_bus_id: str
+    ) -> list[ReporteIncidente]:
+        docs = await self._col.listar(
             {
                 "viaje_bus_id": viaje_bus_id,
                 "estado": EstadoReporte.PENDIENTE_VALIDACION.value,
-            }
+            },
+            limite=100,
         )
-        docs = await cursor.to_list(length=100)
         return [_doc_a_reporte(d) for d in docs]
 
     async def listar_reportes_activos_pasajero_viaje(
         self, viaje_bus_id: str
     ) -> list[ReporteIncidente]:
-        cursor = self._col.find(
+        docs = await self._col.listar(
             {
                 "viaje_bus_id": viaje_bus_id,
                 "origen": OrigenReporte.PASAJERO.value,
                 "estado": EstadoReporte.ACTIVO.value,
-            }
+            },
+            limite=100,
         )
-        docs = await cursor.to_list(length=100)
         return [_doc_a_reporte(d) for d in docs]
 
     async def buscar_rutas_y_paradas_cercanas(
@@ -141,47 +132,23 @@ class RepositorioReportesMongo(PuertoRepositorioReportes):
         radio_metros: float = 2500.0,
         texto_consulta: str | None = None,
     ) -> list[ContextoRutaParada]:
-        docs = await self._rutas_bus.find({"activa": {"$ne": False}}).to_list(length=100)
-        resultados: list[ContextoRutaParada] = []
-
-        for doc in docs:
-            paradas = doc.get("paradas") or []
-            geometria = doc.get("geometria") or {}
-            coords = geometria.get("coordinates") or []
-
-            mejor_parada: str | None = None
-            mejor_dist = float("inf")
-
-            if latitud is not None and longitud is not None:
-                for p in paradas:
-                    p_lat = p.get("latitud")
-                    p_lon = p.get("longitud")
-                    if p_lat is not None and p_lon is not None:
-                        d = distancia_haversine_metros(latitud, longitud, float(p_lat), float(p_lon))
-                        if d < mejor_dist:
-                            mejor_dist = d
-                            mejor_parada = p.get("nombre")
-                for punto in coords:
-                    d = distancia_haversine_metros(latitud, longitud, float(punto[1]), float(punto[0]))
-                    if d < mejor_dist:
-                        mejor_dist = d
-                if mejor_dist > radio_metros:
-                    continue
-            else:
-                mejor_dist = 0.0
-                if paradas:
-                    mejor_parada = paradas[0].get("nombre")
-
-            resultados.append(
-                ContextoRutaParada(
-                    ruta_id=str(doc["_id"]),
-                    nombre_ruta=str(doc.get("nombre") or "Ruta sin nombre"),
-                    origen=str(doc.get("origen") or ""),
-                    destino=str(doc.get("destino") or ""),
-                    parada_cercana=mejor_parada,
-                    distancia_metros=round(mejor_dist, 1) if mejor_dist != float("inf") else 0.0,
-                )
+        filtro = {"activa": True}
+        if latitud is not None and longitud is not None:
+            docs = await self._rutas_bus.cercanas(
+                filtro, latitud, longitud, radio_metros, limite=5
             )
-
-        resultados.sort(key=lambda r: r.distancia_metros)
-        return resultados[:5]
+        else:
+            docs = await self._rutas_bus.listar(filtro, limite=5)
+        return [
+            ContextoRutaParada(
+                ruta_id=doc["id"],
+                nombre_ruta=doc["nombre"],
+                origen=doc.get("origen") or "",
+                destino=doc.get("destino") or "",
+                parada_cercana=doc.get("parada_cercana")
+                if latitud is not None and longitud is not None
+                else next((p["nombre"] for p in doc.get("paradas", [])), None),
+                distancia_metros=round(doc.get("distancia_metros", 0.0), 1),
+            )
+            for doc in docs
+        ]

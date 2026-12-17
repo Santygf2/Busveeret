@@ -21,12 +21,13 @@ Este módulo materializa el flujo principal de transporte público masivo en Bus
    - Los conductores envían ubicación vía WebSocket (o HTTP fallback cada 3-5 s).
    - Redis Pub/Sub distribuye las actualizaciones por canal `ruta:{ruta_id}` y `empresa:{empresa_id}` hacia los pasajeros y administradores conectados.
 2. **Estándar GTFS + Motor de Ruteo Open Source:**
-   - Las rutas y paradas creadas por la empresa en MongoDB se proyectan al formato GTFS estático (para interoperabilidad y consultas del Chat IA).
+   - Las rutas y paradas creadas por la empresa en Supabase (PostgreSQL + PostGIS) se proyectan al formato GTFS estático (para interoperabilidad y consultas del Chat IA).
    - El cálculo de ETA entre la posición actual del bus y el punto de abordaje del pasajero consulta **OSRM/Valhalla** considerando la geometría de la ruta (o desvío activo).
-3. **Colecciones MongoDB e Índices:**
-   - `conductores_bus`: `_id`, `empresa_id`, `cedula` (índice compuesto único con `empresa_id`), `nombre`, `horarios_turno`, `activo`.
-   - `rutas_bus`: `_id`, `empresa_id`, `nombre`, `tarifa_cop`, `geometria` (`2dsphere`), `usa_paradas`, `paradas` (GeoJSON), `duracion_estimada_min`, `desvio_activo`.
-   - `viajes_bus_activos`: `_id`, `ruta_id`, `empresa_id`, `conductor_id`, `ubicacion_actual` (`2dsphere`), `estado`, `iniciado_en`, `fin_turno_en`.
+3. **Modelo relacional e índices en Supabase (PostgreSQL + PostGIS):** todas las claves usan `UUID`; las consultas de cercanía usan `ST_DWithin` sobre columnas `geography` con índices GIST. La conversión entre PostGIS y GeoJSON con SRID 4326 vive exclusivamente en `infraestructura/`; GeoJSON conserva el orden `[longitud, latitud]` y los contratos HTTP/WebSocket no cambian.
+   - `conductores_bus`: `id`, `empresa_id`, `cedula`, `nombre`, `activo`; restricción única compuesta `(empresa_id, cedula)`. Sus turnos se representan en `turnos` con FK al conductor.
+   - `rutas_bus`: `id`, `empresa_id`, `nombre`, `tarifa_cop`, `geometria geography(LineString, 4326)`, `usa_paradas`, `duracion_estimada_min`, `desvio_activo`; índice GIST en `geometria`.
+   - `paradas_bus`: `id`, `ruta_id`, atributos de parada y `ubicacion geography(Point, 4326)`; FK e índice GIST. Permite paradas opcionales por ruta.
+   - `viajes_bus_activos`: `id`, `ruta_id`, `empresa_id`, `conductor_id`, `ubicacion_actual geography(Point, 4326)`, `estado`, `iniciado_en`, `fin_turno_en`; FKs e índice GIST en ubicación.
 4. **Alertas de voz pregrabadas (5, 3 y 1 min):**
    - Los audios pregrabados se empaquetan como assets locales en Flutter (`5_min.mp3`, `3_min.mp3`, `1_min.mp3`) para respuesta instantánea y cero costo TTS, disparados por umbrales de ETA con control de deduplicación por `viaje_bus_id`.
 
@@ -34,3 +35,4 @@ Este módulo materializa el flujo principal de transporte público masivo en Bus
 
 - **Consumo de batería/datos en el teléfono del conductor:** *Mitigación:* frecuencia adaptativa de GPS (3–5 s en movimiento, 15 s detenido) y servicio foreground en Android/iOS.
 - **App en segundo plano para alertas de voz del pasajero:** *Mitigación:* usar notificaciones locales con audio/canal de alta prioridad en Flutter cuando la app no está en primer plano.
+- **Uso de Transaction Pooler de Supabase:** desactivar la caché de sentencias (`statement_cache_size=0`) en el adaptador `asyncpg` al usar el puerto 6543; Redis Pub/Sub y los mensajes WebSocket permanecen sin cambios.

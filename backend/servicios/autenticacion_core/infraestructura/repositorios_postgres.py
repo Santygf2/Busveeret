@@ -1,7 +1,8 @@
-"""Adaptadores de persistencia MongoDB (Motor async) e índices únicos del Módulo 01."""
+"""Adaptadores de persistencia PostgreSQL/PostGIS e índices únicos del Módulo 01."""
 
 from typing import Any
-from pymongo.errors import DuplicateKeyError
+
+from compartido.infraestructura.persistencia import ConflictoUnicidad
 
 from compartido.dominio.excepciones import ErrorConflicto
 from compartido.dominio.roles import (
@@ -27,41 +28,8 @@ from servicios.autenticacion_core.dominio.puertos import (
 )
 
 
-async def asegurar_indices_core(base_datos: Any) -> None:
-    """Crea los índices únicos y de consulta requeridos en MongoDB para el Módulo 01."""
-    await base_datos["usuarios"].create_index("correo", unique=True, name="idx_usuarios_correo_unico")
-    await base_datos["empresas"].create_index("nit", unique=True, name="idx_empresas_nit_unico")
-    await base_datos["empresas"].create_index(
-        "codigo_empresa",
-        unique=True,
-        name="idx_empresas_codigo_unico",
-    )
-    await base_datos["suscripciones_wompi"].create_index(
-        "referencia_pago",
-        unique=True,
-        name="idx_suscripciones_referencia_unica",
-    )
-    await base_datos["suscripciones_wompi"].create_index(
-        "empresa_id",
-        name="idx_suscripciones_empresa_id",
-    )
-    await base_datos["solicitudes_aprobacion"].create_index(
-        "usuario_id",
-        name="idx_solicitudes_usuario_id",
-    )
-    await base_datos["solicitudes_aprobacion"].create_index(
-        "estado",
-        name="idx_solicitudes_estado",
-    )
-    await base_datos["conductores_bus"].create_index(
-        [("empresa_id", 1), ("cedula", 1)],
-        unique=True,
-        name="idx_conductores_bus_empresa_cedula_unico",
-    )
-
-
-class RepositorioUsuariosMongo(PuertoRepositorioUsuarios):
-    """Implementación Motor/MongoDB de `PuertoRepositorioUsuarios`."""
+class RepositorioUsuariosPostgres(PuertoRepositorioUsuarios):
+    """Implementación PostgreSQL/PostGIS de `PuertoRepositorioUsuarios`."""
 
     def __init__(self, base_datos: Any) -> None:
         self._coleccion = base_datos["usuarios"]
@@ -69,7 +37,7 @@ class RepositorioUsuariosMongo(PuertoRepositorioUsuarios):
     @staticmethod
     def _a_documento(usuario: Usuario) -> dict[str, Any]:
         return {
-            "_id": usuario.id,
+            "id": usuario.id,
             "correo": usuario.correo,
             "nombre_completo": usuario.nombre_completo,
             "hash_contrasena": usuario.hash_contrasena,
@@ -88,11 +56,13 @@ class RepositorioUsuariosMongo(PuertoRepositorioUsuarios):
         if doc is None:
             return None
         return Usuario(
-            id=str(doc["_id"]),
+            id=str(doc["id"]),
             correo=doc["correo"],
             nombre_completo=doc.get("nombre_completo", ""),
             hash_contrasena=doc.get("hash_contrasena"),
-            roles_habilitados=[RolUsuario(r) for r in doc.get("roles_habilitados", ["pasajero"])],
+            roles_habilitados=[
+                RolUsuario(r) for r in doc.get("roles_habilitados", ["pasajero"])
+            ],
             rol_activo=RolUsuario(doc.get("rol_activo", "pasajero")),
             estado_conductor_particular=EstadoConductorParticular(
                 doc.get("estado_conductor_particular", "no_solicitado")
@@ -106,8 +76,8 @@ class RepositorioUsuariosMongo(PuertoRepositorioUsuarios):
 
     async def crear(self, usuario: Usuario) -> Usuario:
         try:
-            await self._coleccion.insert_one(self._a_documento(usuario))
-        except DuplicateKeyError as exc:
+            await self._coleccion.insertar(self._a_documento(usuario))
+        except ConflictoUnicidad as exc:
             raise ErrorConflicto(
                 "Ya existe un usuario registrado con ese correo.",
                 codigo="CORREO_DUPLICADO",
@@ -115,22 +85,28 @@ class RepositorioUsuariosMongo(PuertoRepositorioUsuarios):
         return usuario
 
     async def actualizar(self, usuario: Usuario) -> Usuario:
-        await self._coleccion.replace_one({"_id": usuario.id}, self._a_documento(usuario))
+        await self._coleccion.actualizar({"id": usuario.id}, self._a_documento(usuario))
         return usuario
 
     async def buscar_por_id(self, usuario_id: str) -> Usuario | None:
-        return self._a_entidad(await self._coleccion.find_one({"_id": usuario_id}))
+        return self._a_entidad(await self._coleccion.obtener({"id": usuario_id}))
 
     async def buscar_por_correo(self, correo: str) -> Usuario | None:
-        return self._a_entidad(await self._coleccion.find_one({"correo": correo.strip().lower()}))
+        return self._a_entidad(
+            await self._coleccion.obtener({"correo": correo.strip().lower()})
+        )
 
-    async def buscar_por_oauth(self, proveedor: str, proveedor_usuario_id: str) -> Usuario | None:
-        doc = await self._coleccion.find_one({f"oauth_proveedores.{proveedor}": proveedor_usuario_id})
+    async def buscar_por_oauth(
+        self, proveedor: str, proveedor_usuario_id: str
+    ) -> Usuario | None:
+        doc = await self._coleccion.obtener(
+            {f"oauth_proveedores.{proveedor}": proveedor_usuario_id}
+        )
         return self._a_entidad(doc)
 
 
-class RepositorioEmpresasMongo(PuertoRepositorioEmpresas):
-    """Implementación Motor/MongoDB de `PuertoRepositorioEmpresas`."""
+class RepositorioEmpresasPostgres(PuertoRepositorioEmpresas):
+    """Implementación PostgreSQL/PostGIS de `PuertoRepositorioEmpresas`."""
 
     def __init__(self, base_datos: Any) -> None:
         self._coleccion = base_datos["empresas"]
@@ -138,7 +114,7 @@ class RepositorioEmpresasMongo(PuertoRepositorioEmpresas):
     @staticmethod
     def _a_documento(empresa: Empresa) -> dict[str, Any]:
         return {
-            "_id": empresa.id,
+            "id": empresa.id,
             "razon_social": empresa.razon_social,
             "nit": empresa.nit,
             "codigo_empresa": empresa.codigo_empresa,
@@ -157,7 +133,7 @@ class RepositorioEmpresasMongo(PuertoRepositorioEmpresas):
         if doc is None:
             return None
         return Empresa(
-            id=str(doc["_id"]),
+            id=str(doc["id"]),
             razon_social=doc["razon_social"],
             nit=doc["nit"],
             codigo_empresa=doc["codigo_empresa"],
@@ -173,8 +149,8 @@ class RepositorioEmpresasMongo(PuertoRepositorioEmpresas):
 
     async def crear(self, empresa: Empresa) -> Empresa:
         try:
-            await self._coleccion.insert_one(self._a_documento(empresa))
-        except DuplicateKeyError as exc:
+            await self._coleccion.insertar(self._a_documento(empresa))
+        except ConflictoUnicidad as exc:
             raise ErrorConflicto(
                 "Ya existe una empresa con el mismo NIT o código de empresa.",
                 codigo="EMPRESA_DUPLICADA",
@@ -182,31 +158,32 @@ class RepositorioEmpresasMongo(PuertoRepositorioEmpresas):
         return empresa
 
     async def actualizar(self, empresa: Empresa) -> Empresa:
-        await self._coleccion.replace_one({"_id": empresa.id}, self._a_documento(empresa))
+        await self._coleccion.actualizar({"id": empresa.id}, self._a_documento(empresa))
         return empresa
 
     async def buscar_por_id(self, empresa_id: str) -> Empresa | None:
-        return self._a_entidad(await self._coleccion.find_one({"_id": empresa_id}))
+        return self._a_entidad(await self._coleccion.obtener({"id": empresa_id}))
 
     async def buscar_por_nit(self, nit: str) -> Empresa | None:
-        return self._a_entidad(await self._coleccion.find_one({"nit": nit.strip()}))
+        return self._a_entidad(await self._coleccion.obtener({"nit": nit.strip()}))
 
     async def buscar_por_codigo(self, codigo_empresa: str) -> Empresa | None:
         return self._a_entidad(
-            await self._coleccion.find_one({"codigo_empresa": codigo_empresa.strip().upper()})
+            await self._coleccion.obtener(
+                {"codigo_empresa": codigo_empresa.strip().upper()}
+            )
         )
 
     async def listar_todas(self, estado: str | None = None) -> list[Empresa]:
         filtro: dict[str, Any] = {}
         if estado:
             filtro["estado_suscripcion"] = estado
-        cursor = self._coleccion.find(filtro).sort("creada_en", -1)
-        docs = await cursor.to_list(length=500)
+        docs = await self._coleccion.listar(filtro, limite=500, orden="creada_en")
         return [ent for doc in docs if (ent := self._a_entidad(doc)) is not None]
 
 
-class RepositorioSuscripcionesWompiMongo(PuertoRepositorioSuscripcionesWompi):
-    """Implementación Motor/MongoDB de `PuertoRepositorioSuscripcionesWompi`."""
+class RepositorioSuscripcionesWompiPostgres(PuertoRepositorioSuscripcionesWompi):
+    """Implementación PostgreSQL/PostGIS de `PuertoRepositorioSuscripcionesWompi`."""
 
     def __init__(self, base_datos: Any) -> None:
         self._coleccion = base_datos["suscripciones_wompi"]
@@ -214,7 +191,7 @@ class RepositorioSuscripcionesWompiMongo(PuertoRepositorioSuscripcionesWompi):
     @staticmethod
     def _a_documento(s: SuscripcionWompi) -> dict[str, Any]:
         return {
-            "_id": s.id,
+            "id": s.id,
             "empresa_id": s.empresa_id,
             "referencia_pago": s.referencia_pago,
             "transaccion_wompi_id": s.transaccion_wompi_id,
@@ -233,7 +210,7 @@ class RepositorioSuscripcionesWompiMongo(PuertoRepositorioSuscripcionesWompi):
         if doc is None:
             return None
         return SuscripcionWompi(
-            id=str(doc["_id"]),
+            id=str(doc["id"]),
             empresa_id=doc["empresa_id"],
             referencia_pago=doc["referencia_pago"],
             transaccion_wompi_id=doc.get("transaccion_wompi_id"),
@@ -249,8 +226,8 @@ class RepositorioSuscripcionesWompiMongo(PuertoRepositorioSuscripcionesWompi):
 
     async def crear(self, suscripcion: SuscripcionWompi) -> SuscripcionWompi:
         try:
-            await self._coleccion.insert_one(self._a_documento(suscripcion))
-        except DuplicateKeyError as exc:
+            await self._coleccion.insertar(self._a_documento(suscripcion))
+        except ConflictoUnicidad as exc:
             raise ErrorConflicto(
                 "La referencia de pago Wompi ya existe.",
                 codigo="REFERENCIA_WOMPI_DUPLICADA",
@@ -258,20 +235,27 @@ class RepositorioSuscripcionesWompiMongo(PuertoRepositorioSuscripcionesWompi):
         return suscripcion
 
     async def actualizar(self, suscripcion: SuscripcionWompi) -> SuscripcionWompi:
-        await self._coleccion.replace_one({"_id": suscripcion.id}, self._a_documento(suscripcion))
+        await self._coleccion.actualizar(
+            {"id": suscripcion.id}, self._a_documento(suscripcion)
+        )
         return suscripcion
 
-    async def buscar_por_referencia(self, referencia_pago: str) -> SuscripcionWompi | None:
-        return self._a_entidad(await self._coleccion.find_one({"referencia_pago": referencia_pago}))
+    async def buscar_por_referencia(
+        self, referencia_pago: str
+    ) -> SuscripcionWompi | None:
+        return self._a_entidad(
+            await self._coleccion.obtener({"referencia_pago": referencia_pago})
+        )
 
     async def listar_por_empresa(self, empresa_id: str) -> list[SuscripcionWompi]:
-        cursor = self._coleccion.find({"empresa_id": empresa_id}).sort("creada_en", -1)
-        docs = await cursor.to_list(length=100)
+        docs = await self._coleccion.listar(
+            {"empresa_id": empresa_id}, limite=100, orden="creada_en"
+        )
         return [ent for doc in docs if (ent := self._a_entidad(doc)) is not None]
 
 
-class RepositorioSolicitudesAprobacionMongo(PuertoRepositorioSolicitudesAprobacion):
-    """Implementación Motor/MongoDB de `PuertoRepositorioSolicitudesAprobacion`."""
+class RepositorioSolicitudesAprobacionPostgres(PuertoRepositorioSolicitudesAprobacion):
+    """Implementación PostgreSQL/PostGIS de `PuertoRepositorioSolicitudesAprobacion`."""
 
     def __init__(self, base_datos: Any) -> None:
         self._coleccion = base_datos["solicitudes_aprobacion"]
@@ -279,7 +263,7 @@ class RepositorioSolicitudesAprobacionMongo(PuertoRepositorioSolicitudesAprobaci
     @staticmethod
     def _a_documento(s: SolicitudAprobacion) -> dict[str, Any]:
         return {
-            "_id": s.id,
+            "id": s.id,
             "usuario_id": s.usuario_id,
             "documentos": [
                 {
@@ -304,7 +288,7 @@ class RepositorioSolicitudesAprobacionMongo(PuertoRepositorioSolicitudesAprobaci
         if doc is None:
             return None
         return SolicitudAprobacion(
-            id=str(doc["_id"]),
+            id=str(doc["id"]),
             usuario_id=doc["usuario_id"],
             documentos=[
                 DocumentoCertificado(
@@ -325,32 +309,36 @@ class RepositorioSolicitudesAprobacionMongo(PuertoRepositorioSolicitudesAprobaci
         )
 
     async def crear(self, solicitud: SolicitudAprobacion) -> SolicitudAprobacion:
-        await self._coleccion.insert_one(self._a_documento(solicitud))
+        await self._coleccion.insertar(self._a_documento(solicitud))
         return solicitud
 
     async def actualizar(self, solicitud: SolicitudAprobacion) -> SolicitudAprobacion:
-        await self._coleccion.replace_one({"_id": solicitud.id}, self._a_documento(solicitud))
+        await self._coleccion.actualizar(
+            {"id": solicitud.id}, self._a_documento(solicitud)
+        )
         return solicitud
 
     async def buscar_por_id(self, solicitud_id: str) -> SolicitudAprobacion | None:
-        return self._a_entidad(await self._coleccion.find_one({"_id": solicitud_id}))
+        return self._a_entidad(await self._coleccion.obtener({"id": solicitud_id}))
 
-    async def buscar_ultima_por_usuario(self, usuario_id: str) -> SolicitudAprobacion | None:
-        cursor = self._coleccion.find({"usuario_id": usuario_id}).sort("creada_en", -1).limit(1)
-        docs = await cursor.to_list(length=1)
+    async def buscar_ultima_por_usuario(
+        self, usuario_id: str
+    ) -> SolicitudAprobacion | None:
+        docs = await self._coleccion.listar(
+            {"usuario_id": usuario_id}, limite=1, orden="creada_en"
+        )
         return self._a_entidad(docs[0]) if docs else None
 
     async def listar(self, estado: str | None = None) -> list[SolicitudAprobacion]:
         filtro: dict[str, Any] = {}
         if estado:
             filtro["estado"] = estado
-        cursor = self._coleccion.find(filtro).sort("creada_en", -1)
-        docs = await cursor.to_list(length=500)
+        docs = await self._coleccion.listar(filtro, limite=500, orden="creada_en")
         return [ent for doc in docs if (ent := self._a_entidad(doc)) is not None]
 
 
-class RepositorioConductoresBusMongo(PuertoRepositorioConductoresBus):
-    """Implementación Motor/MongoDB para lectura/alta básica en `conductores_bus`."""
+class RepositorioConductoresBusPostgres(PuertoRepositorioConductoresBus):
+    """Implementación PostgreSQL/PostGIS para lectura/alta básica en `conductores_bus`."""
 
     def __init__(self, base_datos: Any) -> None:
         self._coleccion = base_datos["conductores_bus"]
@@ -360,7 +348,7 @@ class RepositorioConductoresBusMongo(PuertoRepositorioConductoresBus):
         if doc is None:
             return None
         return ConductorBusRegistro(
-            id=str(doc["_id"]),
+            id=str(doc["id"]),
             empresa_id=doc["empresa_id"],
             cedula=doc["cedula"],
             nombre=doc.get("nombre", ""),
@@ -372,23 +360,23 @@ class RepositorioConductoresBusMongo(PuertoRepositorioConductoresBus):
         empresa_id: str,
         cedula: str,
     ) -> ConductorBusRegistro | None:
-        doc = await self._coleccion.find_one(
+        doc = await self._coleccion.obtener(
             {"empresa_id": empresa_id, "cedula": cedula.strip()}
         )
         return self._a_entidad(doc)
 
     async def crear(self, conductor: ConductorBusRegistro) -> ConductorBusRegistro:
         try:
-            await self._coleccion.insert_one(
+            await self._coleccion.insertar(
                 {
-                    "_id": conductor.id,
+                    "id": conductor.id,
                     "empresa_id": conductor.empresa_id,
                     "cedula": conductor.cedula.strip(),
                     "nombre": conductor.nombre.strip(),
                     "activo": conductor.activo,
                 }
             )
-        except DuplicateKeyError as exc:
+        except ConflictoUnicidad as exc:
             raise ErrorConflicto(
                 "Ya existe un conductor con esa cédula en esta empresa.",
                 codigo="CONDUCTOR_BUS_DUPLICADO",
