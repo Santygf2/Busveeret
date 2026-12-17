@@ -71,7 +71,7 @@ class BotonAccionBusveeret extends StatelessWidget {
           shadowColor: Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             side: borde,
           ),
         ),

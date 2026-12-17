@@ -247,7 +247,7 @@ class _PantallaPasajeroParticularState
                       Text(
                         '$_cantidadPersonas',
                         style: TipografiaBusveeret.credencialTabular(
-                          color: ColoresBusveeret.tinta,
+                          color: tema.colorScheme.onSurface,
                           tamano: 20,
                         ),
                       ),

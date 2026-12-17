@@ -483,9 +483,9 @@ class _ItemSolicitudConductor extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: ColoresBusveeret.superficieClara,
+                      color: tema.colorScheme.surface,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: ColoresBusveeret.bordeClaro),
+                      border: Border.all(color: tema.colorScheme.outline),
                     ),
                     child: Text(
                       '${doc.tipo}: ${doc.nombreArchivo}',

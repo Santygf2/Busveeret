@@ -340,7 +340,7 @@ class _PantallaPasajeroBusState extends ConsumerState<PantallaPasajeroBus> {
                             child: Text(
                               'Alerta de voz: ${_ultimaAlertaVoz!.umbral.mensajeVoz}',
                               style: tema.textTheme.titleMedium?.copyWith(
-                                color: ColoresBusveeret.tinta,
+                                color: tema.colorScheme.onSurface,
                                 fontSize: 14,
                               ),
                             ),
@@ -511,7 +511,7 @@ class _FichaDetalleBus extends StatelessWidget {
                   Text(
                     ValidadoresFormulario.formatearCop(ficha.tarifaCop),
                     style: TipografiaBusveeret.credencialTabular(
-                      color: ColoresBusveeret.tinta,
+                      color: tema.colorScheme.onSurface,
                       tamano: 20,
                     ),
                   ),

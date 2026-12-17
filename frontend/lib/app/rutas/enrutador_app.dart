@@ -5,6 +5,7 @@ import '../../modulos/autenticacion/presentacion/pantallas/pantalla_acceso.dart'
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_certificados_particular.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_panel_usuario.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_registro_empresa.dart';
+import '../../modulos/autenticacion/presentacion/pantallas/pantalla_splash_busveeret.dart';
 import '../../modulos/empresas/presentacion/pantallas/pantalla_pago_wompi_empresa.dart';
 import '../../modulos/flota_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
 import '../../modulos/flota_bus/presentacion/pantallas/pantalla_dashboard_empresa.dart';
@@ -16,14 +17,23 @@ import '../../modulos/reportes_ia/presentacion/pantallas/pantalla_chat_ia.dart';
 import '../../modulos/superadmin/presentacion/pantallas/pantalla_panel_superadmin.dart';
 import 'rutas_app.dart';
 
-/// Enrutador principal de Busveeret.
+/// Controla si la app arranca con el video oficial `bus_intro.mp4`.
+/// En producción es `true`; en pruebas específicas de flujo puede sobrescribirse a `false`.
+final proveedorMostrarSplash = Provider<bool>((ref) => true);
+
+/// Enrutador principal de BusVeeret.
 final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
+  final mostrarSplash = ref.watch(proveedorMostrarSplash);
   return GoRouter(
-    initialLocation: RutasApp.acceso,
+    initialLocation: mostrarSplash ? RutasApp.splash : RutasApp.acceso,
     routes: [
       GoRoute(
         path: RutasApp.inicio,
-        redirect: (_, _) => RutasApp.acceso,
+        redirect: (_, _) => mostrarSplash ? RutasApp.splash : RutasApp.acceso,
+      ),
+      GoRoute(
+        path: RutasApp.splash,
+        builder: (context, state) => const PantallaSplashBusveeret(),
       ),
       GoRoute(
         path: RutasApp.acceso,

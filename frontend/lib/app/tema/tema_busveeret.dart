@@ -3,20 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import 'colores_busveeret.dart';
 import 'tipografia_busveeret.dart';
 
-/// Temas oficiales de Busveeret para Flutter.
+/// Temas oficiales de BusVeeret para Flutter basados en `BusTrackerTheme.kt`.
 abstract final class TemaBusveeret {
-  /// Tema diurno ("papel de estación"): prioridad para formularios, Wompi y SuperAdmin.
+  /// Tema claro complementario (`#FDF9F6`).
   static ThemeData get claro {
     final esquemaColor = const ColorScheme.light(
       primary: ColoresBusveeret.rutaCian,
       onPrimary: Colors.white,
-      primaryContainer: ColoresBusveeret.rutaCianFondo,
+      primaryContainer: Color(0xFFDDE9FF),
       onPrimaryContainer: ColoresBusveeret.tinta,
-      secondary: ColoresBusveeret.tinta,
-      onSecondary: Colors.white,
+      secondary: Color(0xFFEADFFD),
+      onSecondary: ColoresBusveeret.tinta,
       surface: ColoresBusveeret.superficieClara,
       onSurface: ColoresBusveeret.tinta,
-      error: ColoresBusveeret.alertaRoja,
+      error: Color(0xFFB3261E),
       onError: Colors.white,
       outline: ColoresBusveeret.bordeClaro,
     );
@@ -48,48 +48,36 @@ abstract final class TemaBusveeret {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: ColoresBusveeret.superficieClara,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         hintStyle: tipografia.bodyLarge?.copyWith(color: ColoresBusveeret.tintaSecundaria),
-        errorStyle: tipografia.labelMedium?.copyWith(color: ColoresBusveeret.alertaRoja),
+        errorStyle: tipografia.labelMedium?.copyWith(color: const Color(0xFFB3261E)),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: ColoresBusveeret.bordeClaro, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: ColoresBusveeret.bordeClaro, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: ColoresBusveeret.rutaCian, width: 1.8),
         ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: ColoresBusveeret.alertaRoja, width: 1.4),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: ColoresBusveeret.alertaRoja, width: 1.8),
-        ),
-      ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: ColoresBusveeret.asfalto,
-        contentTextStyle: tipografia.bodyMedium?.copyWith(color: ColoresBusveeret.tintaClara),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
 
-  /// Tema de cabina oscura ("asfalto"): usado en operación de Conductor de Bus y capa de mapa.
+  /// Tema oscuro oficial BusVeeret (`#0A0A0A` + `#1A1A1A` + `#00E5FF` Neón Cian).
   static ThemeData get cabinaOscura {
     final esquemaColor = const ColorScheme.dark(
       primary: ColoresBusveeret.rutaCianCabina,
       onPrimary: ColoresBusveeret.asfalto,
-      primaryContainer: ColoresBusveeret.superficieCabina,
-      onPrimaryContainer: ColoresBusveeret.tintaClara,
-      secondary: ColoresBusveeret.turnoAmbarCabina,
-      onSecondary: ColoresBusveeret.asfalto,
+      primaryContainer: ColoresBusveeret.rutaCianFondo,
+      onPrimaryContainer: ColoresBusveeret.rutaCianCabina,
+      secondary: ColoresBusveeret.purpuraMarca,
+      onSecondary: Colors.white,
+      tertiary: ColoresBusveeret.operacionVerde,
+      onTertiary: ColoresBusveeret.asfalto,
       surface: ColoresBusveeret.superficieCabina,
       onSurface: ColoresBusveeret.tintaClara,
       error: ColoresBusveeret.alertaRojaCabina,
@@ -108,8 +96,8 @@ abstract final class TemaBusveeret {
       colorScheme: esquemaColor,
       scaffoldBackgroundColor: ColoresBusveeret.asfalto,
       textTheme: tipografia,
-      dividerTheme: const DividerThemeData(
-        color: ColoresBusveeret.bordeCabina,
+      dividerTheme: DividerThemeData(
+        color: Colors.white.withValues(alpha: 0.10),
         thickness: 1,
         space: 1,
       ),
@@ -121,30 +109,44 @@ abstract final class TemaBusveeret {
         centerTitle: false,
         titleTextStyle: tipografia.titleLarge,
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: ColoresBusveeret.superficieCabina,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: ColoresBusveeret.superficieCabina,
+        selectedColor: ColoresBusveeret.rutaCianFondo,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        labelStyle: tipografia.labelMedium,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: ColoresBusveeret.superficieCabina,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         hintStyle: tipografia.bodyLarge?.copyWith(color: ColoresBusveeret.tintaClaraSecundaria),
         errorStyle: tipografia.labelMedium?.copyWith(color: ColoresBusveeret.alertaRojaCabina),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: ColoresBusveeret.bordeCabina, width: 1),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12), width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: ColoresBusveeret.bordeCabina, width: 1),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12), width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: ColoresBusveeret.rutaCianCabina, width: 1.8),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: ColoresBusveeret.alertaRojaCabina, width: 1.4),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: ColoresBusveeret.alertaRojaCabina, width: 1.8),
         ),
       ),
@@ -153,8 +155,8 @@ abstract final class TemaBusveeret {
         contentTextStyle: tipografia.bodyMedium?.copyWith(color: ColoresBusveeret.tintaClara),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: ColoresBusveeret.bordeCabina),
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: ColoresBusveeret.rutaCianCabina, width: 0.8),
         ),
       ),
     );
