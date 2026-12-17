@@ -12,6 +12,7 @@ import '../../modulos/flota_bus/presentacion/pantallas/pantalla_pasajero_bus.dar
 import '../../modulos/particulares/presentacion/pantallas/pantalla_conductor_particular.dart';
 import '../../modulos/particulares/presentacion/pantallas/pantalla_pasajero_particular.dart';
 import '../../modulos/particulares/presentacion/pantallas/pantalla_registro_mascota.dart';
+import '../../modulos/reportes_ia/presentacion/pantallas/pantalla_chat_ia.dart';
 import '../../modulos/superadmin/presentacion/pantallas/pantalla_panel_superadmin.dart';
 import 'rutas_app.dart';
 
@@ -49,6 +50,10 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
       GoRoute(
         path: RutasApp.pasajeroParticular,
         builder: (context, state) => const PantallaPasajeroParticular(),
+      ),
+      GoRoute(
+        path: RutasApp.chatIaTransporte,
+        builder: (context, state) => const PantallaChatIaTransporte(),
       ),
       GoRoute(
         path: RutasApp.registroMascota,

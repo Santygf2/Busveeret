@@ -7,6 +7,7 @@ abstract final class RutasApp {
   static const String panelPasajero = '/pasajero';
   static const String pasajeroBuses = '/pasajero/buses';
   static const String pasajeroParticular = '/pasajero/particulares';
+  static const String chatIaTransporte = '/asistente-ia';
   static const String registroMascota = '/mascotas/registrar';
   static const String panelConductorParticular = '/conductor-particular';
   static const String gestionConductorParticular = '/conductor-particular/rutas';

@@ -102,6 +102,14 @@ class PantallaPanelUsuario extends ConsumerWidget {
                       icono: Icons.pets_rounded,
                       alPresionar: () => context.push(RutasApp.registroMascota),
                     ),
+                    const SizedBox(height: 10),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Asistente IA de rutas',
+                      variante: VarianteBotonBusveeret.secundario,
+                      icono: Icons.chat_bubble_outline_rounded,
+                      alPresionar: () =>
+                          context.push(RutasApp.chatIaTransporte),
+                    ),
                   ] else ...[
                     const SizedBox(height: 16),
                     BotonAccionBusveeret(
