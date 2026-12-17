@@ -19,9 +19,9 @@
 
 ## 4. Flutter UI (Flujos Base)
 - [x] 4.1 Revisar `aplicaciones/BusVeeret-iOS` y `aplicaciones/BusVeeret` para extraer flujos y validaciones de login/registro reutilizables.
-- [ ] 4.2 Construir pantallas de login multi-rol (Pasajero/Particular, Empresa con OTP/OAuth, Conductor de Bus con cédula + código).
-- [ ] 4.3 Construir selector de cambio de perfil (Pasajero <-> Conductor Particular) y flujo de carga de certificados.
-- [ ] 4.4 Construir pantalla de pago Wompi para empresas y panel in-app de aprobaciones para SuperAdmin.
+- [x] 4.2 Construir pantallas de login multi-rol (Pasajero/Particular, Empresa con OTP/OAuth, Conductor de Bus con cédula + código).
+- [x] 4.3 Construir selector de cambio de perfil (Pasajero <-> Conductor Particular) y flujo de carga de certificados.
+- [x] 4.4 Construir pantalla de pago Wompi para empresas y panel in-app de aprobaciones para SuperAdmin.
 
 ## 5. Verificación
 - [x] 5.1 Pruebas unitarias de casos de uso (alternancia de rol, validación de código único, webhook Wompi idempotente).

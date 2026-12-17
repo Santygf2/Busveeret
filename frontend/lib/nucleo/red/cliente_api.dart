@@ -91,6 +91,39 @@ class ClienteApi {
     );
   }
 
+  /// Envía archivos multipart/form-data (ej. certificados de Conductor Particular).
+  Future<Map<String, dynamic>> enviarMultipart(
+    String ruta, {
+    required Map<String, ({String nombreArchivo, List<int> bytes})> archivos,
+    Map<String, String>? campos,
+    bool incluirAutorizacion = true,
+  }) async {
+    return _ejecutar(() async {
+      final solicitud = http.MultipartRequest('POST', Uri.parse('$_urlBase$ruta'));
+      solicitud.headers['Accept'] = 'application/json';
+      if (incluirAutorizacion) {
+        final token = obtenerTokenAcceso?.call();
+        if (token != null && token.isNotEmpty) {
+          solicitud.headers['Authorization'] = 'Bearer $token';
+        }
+      }
+      if (campos != null) {
+        solicitud.fields.addAll(campos);
+      }
+      for (final entrada in archivos.entries) {
+        solicitud.files.add(
+          http.MultipartFile.fromBytes(
+            entrada.key,
+            entrada.value.bytes,
+            filename: entrada.value.nombreArchivo,
+          ),
+        );
+      }
+      final respuestaStream = await _clienteHttp.send(solicitud);
+      return http.Response.fromStream(respuestaStream);
+    });
+  }
+
   Future<Map<String, dynamic>> _ejecutar(
     Future<http.Response> Function() solicitud,
   ) async {

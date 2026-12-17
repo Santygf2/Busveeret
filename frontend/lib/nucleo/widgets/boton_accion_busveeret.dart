@@ -92,9 +92,13 @@ class BotonAccionBusveeret extends StatelessWidget {
                     Icon(icono, size: 19),
                     const SizedBox(width: 8),
                   ],
-                  Text(
-                    etiqueta,
-                    style: tema.textTheme.labelLarge?.copyWith(color: colorContenido),
+                  Flexible(
+                    child: Text(
+                      etiqueta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tema.textTheme.labelLarge?.copyWith(color: colorContenido),
+                    ),
                   ),
                 ],
               ),

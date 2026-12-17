@@ -1,0 +1,135 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../app/rutas/rutas_app.dart';
+import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
+import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
+import '../../../../nucleo/widgets/insignia_estado.dart';
+import '../../estado/controlador_sesion.dart';
+import '../../modelos/modelos_autenticacion.dart';
+import '../widgets/selector_perfil_particular.dart';
+
+/// Espacio autenticado compartido para Pasajero y Conductor Particular.
+///
+/// Permite alternar entre ambos dashboards sin cerrar sesión y acceder al
+/// flujo de carga de certificados cuando el usuario aún no está aprobado.
+class PantallaPanelUsuario extends ConsumerWidget {
+  const PantallaPanelUsuario({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tema = Theme.of(context);
+    final sesion = ref.watch(proveedorSesion);
+    final esConductorParticular =
+        sesion?.rolActivo == RolUsuario.conductorParticular;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EncabezadoMarcaBusveeret(
+                    accionDerecha: InsigniaEstado(
+                      texto: sesion?.rolActivo.etiquetaVisible ?? 'Pasajero',
+                      tono: TonoInsigniaEstado.activo,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Text(
+                    esConductorParticular
+                        ? 'Panel de conductor particular'
+                        : 'Panel de pasajero',
+                    style: tema.textTheme.displaySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    esConductorParticular
+                        ? 'Tu perfil está aprobado para publicar rutas particulares y recibir solicitudes de cupo.'
+                        : 'Consulta buses en tiempo real, viajes particulares o cambia a tu vista de conductor.',
+                    style: tema.textTheme.bodyLarge?.copyWith(
+                      color: tema.textTheme.bodyMedium?.color,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  const SelectorPerfilParticular(),
+                  const SizedBox(height: 22),
+                  const Divider(),
+                  const SizedBox(height: 20),
+                  if (sesion != null) ...[
+                    Text('Cuenta activa', style: tema.textTheme.bodyMedium),
+                    const SizedBox(height: 2),
+                    Text(sesion.nombreVisible, style: tema.textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      sesion.identificadorPrincipal,
+                      style: tema.textTheme.bodyMedium,
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  _ResumenCapacidadPanel(
+                    titulo: esConductorParticular
+                        ? 'Rutas particulares'
+                        : 'Buses y rutas cercanas',
+                    descripcion: esConductorParticular
+                        ? 'En el Módulo 03 podrás publicar viajes en curso o programados con política de mascotas.'
+                        : 'En los Módulos 02 y 03 podrás ver buses en vivo con alertas de voz y reservar cupos particulares.',
+                  ),
+                  const SizedBox(height: 28),
+                  BotonAccionBusveeret(
+                    etiqueta: 'Cerrar sesión',
+                    variante: VarianteBotonBusveeret.secundario,
+                    icono: Icons.logout_rounded,
+                    alPresionar: () async {
+                      await ref.read(proveedorSesion.notifier).cerrarSesion();
+                      if (context.mounted) {
+                        context.go(RutasApp.acceso);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ResumenCapacidadPanel extends StatelessWidget {
+  const _ResumenCapacidadPanel({
+    required this.titulo,
+    required this.descripcion,
+  });
+
+  final String titulo;
+  final String descripcion;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: tema.colorScheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tema.colorScheme.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titulo, style: tema.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(descripcion, style: tema.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+}
