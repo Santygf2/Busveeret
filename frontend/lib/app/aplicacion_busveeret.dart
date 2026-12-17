@@ -13,11 +13,11 @@ class AplicacionBusveeret extends ConsumerWidget {
     final enrutador = ref.watch(proveedorEnrutadorApp);
 
     return MaterialApp.router(
-      title: 'Busveeret',
+      title: 'BusVeeret',
       debugShowCheckedModeBanner: false,
       theme: TemaBusveeret.claro,
       darkTheme: TemaBusveeret.cabinaOscura,
-      themeMode: ThemeMode.light,
+      themeMode: ThemeMode.dark,
       routerConfig: enrutador,
     );
   }

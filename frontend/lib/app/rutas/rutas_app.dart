@@ -1,6 +1,7 @@
 /// Rutas de navegación en español para el cambio `01-arquitectura-core-y-auth`.
 abstract final class RutasApp {
   static const String inicio = '/';
+  static const String splash = '/bienvenida';
   static const String acceso = '/acceso';
   static const String accesoConductorBus = '/acceso/conductor-bus';
   static const String registroEmpresa = '/acceso/registro-empresa';

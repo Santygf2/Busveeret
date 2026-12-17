@@ -12,7 +12,6 @@ import '../../../../nucleo/validadores/validadores_formulario.dart';
 import '../../../../nucleo/widgets/barra_segmentada_busveeret.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/campo_entrada_busveeret.dart';
-import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../estado/controlador_sesion.dart';
 import '../../modelos/modelos_autenticacion.dart';
@@ -269,77 +268,147 @@ class _PantallaAccesoState extends ConsumerState<PantallaAcceso> {
 
   @override
   Widget build(BuildContext context) {
-    final esCabinaBus = _perfilActivo == PerfilAcceso.conductorBus;
-    final temaPantalla =
-        esCabinaBus ? TemaBusveeret.cabinaOscura : TemaBusveeret.claro;
-
     return Theme(
-      data: temaPantalla,
+      data: TemaBusveeret.cabinaOscura,
       child: Builder(
         builder: (context) {
           final tema = Theme.of(context);
           return Scaffold(
-            backgroundColor: tema.scaffoldBackgroundColor,
-            body: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 480),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 22,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        EncabezadoMarcaBusveeret(
-                          accionDerecha: ConfiguracionEntorno.usarModoSimulado
-                              ? const InsigniaEstado(
-                                  texto: 'Entorno local',
-                                  tono: TonoInsigniaEstado.informativo,
-                                )
-                              : null,
-                        ),
-                        const SizedBox(height: 28),
-                        Text(
-                          _tituloPorPerfil(),
-                          style: tema.textTheme.displaySmall,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _subtituloPorPerfil(),
-                          style: tema.textTheme.bodyLarge?.copyWith(
-                            color: tema.textTheme.bodyMedium?.color,
+            backgroundColor: ColoresBusveeret.asfalto,
+            body: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    ColoresBusveeret.asfalto,
+                    ColoresBusveeret.asfaltoDegradado,
+                  ],
+                ),
+              ),
+              child: SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 480),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 22,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (ConfiguracionEntorno.usarModoSimulado)
+                            const Align(
+                              alignment: Alignment.centerRight,
+                              child: InsigniaEstado(
+                                texto: 'Entorno local',
+                                tono: TonoInsigniaEstado.informativo,
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          // Emblema oficial BusVeeret (paridad con LoginScreen.kt)
+                          Center(
+                            child: Container(
+                              width: 88,
+                              height: 88,
+                              padding: const EdgeInsets.all(5),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: ColoresBusveeret.superficieCabina,
+                                border: Border.all(
+                                  color: ColoresBusveeret.rutaCianCabina,
+                                  width: 2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: ColoresBusveeret.rutaCianCabina
+                                        .withValues(alpha: 0.25),
+                                    blurRadius: 22,
+                                  ),
+                                ],
+                              ),
+                              child: ClipOval(
+                                child: Image.asset(
+                                  'assets/imagenes/busveeret_logo.png',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Icon(
+                                    Icons.directions_bus_rounded,
+                                    size: 40,
+                                    color: ColoresBusveeret.rutaCianCabina,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 22),
-                        BarraSegmentadaBusveeret<PerfilAcceso>(
-                          opciones: const [
-                            OpcionSegmentada(
-                              valor: PerfilAcceso.pasajero,
-                              etiqueta: 'Pasajero',
+                          const SizedBox(height: 16),
+                          Text(
+                            'BusVeeret',
+                            textAlign: TextAlign.center,
+                            style: tema.textTheme.displayMedium?.copyWith(
+                              color: ColoresBusveeret.tintaClara,
+                              fontWeight: FontWeight.w800,
                             ),
-                            OpcionSegmentada(
-                              valor: PerfilAcceso.empresa,
-                              etiqueta: 'Empresa',
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _tituloPorPerfil(),
+                            textAlign: TextAlign.center,
+                            style: tema.textTheme.titleMedium?.copyWith(
+                              color: ColoresBusveeret.rutaCianCabina,
                             ),
-                            OpcionSegmentada(
-                              valor: PerfilAcceso.conductorBus,
-                              etiqueta: 'Conductor bus',
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _subtituloPorPerfil(),
+                            textAlign: TextAlign.center,
+                            style: tema.textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 22),
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: ColoresBusveeret.superficieCabina
+                                  .withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(28),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.10),
+                              ),
                             ),
-                          ],
-                          valorSeleccionado: _perfilActivo,
-                          alSeleccionar: _cambiarPerfil,
-                        ),
-                        const SizedBox(height: 22),
-                        const Divider(),
-                        const SizedBox(height: 20),
-                        if (_errorFormulario != null) ...[
-                          _BannerErrorAcceso(mensaje: _errorFormulario!),
-                          const SizedBox(height: 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                BarraSegmentadaBusveeret<PerfilAcceso>(
+                                  opciones: const [
+                                    OpcionSegmentada(
+                                      valor: PerfilAcceso.pasajero,
+                                      etiqueta: 'Pasajero',
+                                    ),
+                                    OpcionSegmentada(
+                                      valor: PerfilAcceso.empresa,
+                                      etiqueta: 'Empresa',
+                                    ),
+                                    OpcionSegmentada(
+                                      valor: PerfilAcceso.conductorBus,
+                                      etiqueta: 'Conductor bus',
+                                    ),
+                                  ],
+                                  valorSeleccionado: _perfilActivo,
+                                  alSeleccionar: _cambiarPerfil,
+                                ),
+                                const SizedBox(height: 20),
+                                const Divider(),
+                                const SizedBox(height: 18),
+                                if (_errorFormulario != null) ...[
+                                  _BannerErrorAcceso(mensaje: _errorFormulario!),
+                                  const SizedBox(height: 16),
+                                ],
+                                _construirFormularioActivo(context),
+                              ],
+                            ),
+                          ),
                         ],
-                        _construirFormularioActivo(context),
-                      ],
+                      ),
                     ),
                   ),
                 ),
