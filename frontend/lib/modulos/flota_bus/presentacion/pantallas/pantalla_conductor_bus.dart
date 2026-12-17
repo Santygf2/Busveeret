@@ -11,6 +11,8 @@ import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
+import '../../../reportes_ia/datos/repositorio_reportes_ia.dart';
+import '../../../reportes_ia/modelos/modelos_reportes_ia.dart';
 import '../../datos/repositorio_flota_bus.dart';
 import '../../modelos/modelos_flota_bus.dart';
 import '../widgets/mapa_busveeret_osm.dart';
@@ -39,6 +41,7 @@ class _PantallaConductorBusState extends ConsumerState<PantallaConductorBus> {
   List<TurnoHorario> _turnos = const [];
   String? _rutaSeleccionadaId;
   ViajeBusActivo? _viajeActivo;
+  ReporteIncidente? _ultimaAnomaliaReportada;
   int _pulsosEnviados = 0;
 
   bool _cargando = true;
@@ -157,6 +160,89 @@ class _PantallaConductorBusState extends ConsumerState<PantallaConductorBus> {
       if (mounted) {
         setState(() => _procesando = false);
       }
+    }
+  }
+
+  Future<void> _reportarAnomalia(TipoIncidenteConductor tipo) async {
+    final viaje = _viajeActivo;
+    if (viaje == null) return;
+
+    setState(() {
+      _procesando = true;
+      _error = null;
+    });
+    try {
+      final reporte = await ref
+          .read(proveedorRepositorioReportesIa)
+          .reportarAnomaliaConductor(
+            viajeBusId: viaje.id,
+            rutaId: viaje.rutaId,
+            tipo: tipo,
+            latitud: viaje.latitud,
+            longitud: viaje.longitud,
+          );
+      if (!mounted) return;
+      setState(() => _ultimaAnomaliaReportada = reporte);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Anomalía publicada de inmediato: ${tipo.etiqueta}.'),
+        ),
+      );
+    } on ExcepcionApi catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.mensaje);
+    } finally {
+      if (mounted) {
+        setState(() => _procesando = false);
+      }
+    }
+  }
+
+  Future<void> _abrirSelectorAnomalia() async {
+    final seleccionada = await showModalBottomSheet<TipoIncidenteConductor>(
+      context: context,
+      backgroundColor: ColoresBusveeret.superficieCabina,
+      builder: (contextSheet) {
+        final tema = Theme.of(contextSheet);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Reportar anomalía en ruta',
+                  style: tema.textTheme.titleLarge?.copyWith(
+                    color: ColoresBusveeret.tintaClara,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Se publicará de inmediato para tu empresa y los pasajeros de esta ruta.',
+                  style: tema.textTheme.bodyMedium?.copyWith(
+                    color: ColoresBusveeret.tintaClaraSecundaria,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                for (final tipo in TipoIncidenteConductor.values) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: BotonAccionBusveeret(
+                      etiqueta: tipo.etiqueta,
+                      variante: VarianteBotonBusveeret.secundario,
+                      alPresionar: () => Navigator.of(contextSheet).pop(tipo),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (seleccionada != null) {
+      await _reportarAnomalia(seleccionada);
     }
   }
 
@@ -456,7 +542,32 @@ class _PantallaConductorBusState extends ConsumerState<PantallaConductorBus> {
             ],
           ),
         ),
+        if (_ultimaAnomaliaReportada != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: ColoresBusveeret.turnoAmbarCabina.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: ColoresBusveeret.turnoAmbarCabina),
+            ),
+            child: Text(
+              'Alerta activa en ruta: ${_ultimaAnomaliaReportada!.etiquetaTipo}',
+              style: tema.textTheme.bodyMedium?.copyWith(
+                color: ColoresBusveeret.tintaClara,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
+        BotonAccionBusveeret(
+          etiqueta: 'Reportar anomalía en ruta',
+          variante: VarianteBotonBusveeret.secundario,
+          icono: Icons.warning_amber_rounded,
+          cargando: _procesando,
+          alPresionar: _abrirSelectorAnomalia,
+        ),
+        const SizedBox(height: 12),
         BotonAccionBusveeret(
           etiqueta: 'Emitir pulso GPS ahora',
           variante: VarianteBotonBusveeret.secundario,

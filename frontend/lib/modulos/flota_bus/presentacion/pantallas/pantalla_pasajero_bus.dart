@@ -11,6 +11,8 @@ import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/campo_entrada_busveeret.dart';
 import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
+import '../../../reportes_ia/datos/repositorio_reportes_ia.dart';
+import '../../../reportes_ia/modelos/modelos_reportes_ia.dart';
 import '../../datos/repositorio_flota_bus.dart';
 import '../../dominio/motor_alertas_voz_bus.dart';
 import '../../modelos/modelos_flota_bus.dart';
@@ -48,11 +50,13 @@ class _PantallaPasajeroBusState extends ConsumerState<PantallaPasajeroBus> {
   late final MotorAlertasVozBus _motorVoz;
 
   List<FichaBusEnVivo> _buses = const [];
+  List<ReporteIncidente> _alertasRuta = const [];
   String? _viajeSeleccionadoId;
   EventoAlertaVoz? _ultimaAlertaVoz;
   double? _etaSimuladoMin;
   bool _alertasVozActivas = true;
   bool _buscando = true;
+  bool _enviandoReporte = false;
   String? _error;
 
   @override
@@ -104,6 +108,7 @@ class _PantallaPasajeroBusState extends ConsumerState<PantallaPasajeroBus> {
       });
       if (resultados.isNotEmpty) {
         await _evaluarAlertaParaFicha(resultados.first, resultados.first.eta.etaMinutos);
+        await _cargarAlertasRuta(resultados.first.rutaId);
       }
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
@@ -124,6 +129,87 @@ class _PantallaPasajeroBusState extends ConsumerState<PantallaPasajeroBus> {
       _etaSimuladoMin = ficha.eta.etaMinutos;
     });
     await _evaluarAlertaParaFicha(ficha, ficha.eta.etaMinutos);
+    await _cargarAlertasRuta(ficha.rutaId);
+  }
+
+  Future<void> _cargarAlertasRuta(String rutaId) async {
+    try {
+      final alertas = await ref
+          .read(proveedorRepositorioReportesIa)
+          .listarReportesActivosRuta(rutaId);
+      if (!mounted) return;
+      setState(() => _alertasRuta = alertas);
+    } catch (_) {
+      // No bloquea el seguimiento si el servicio de reportes no responde.
+    }
+  }
+
+  Future<void> _reportarIncidenteWaze() async {
+    final ficha = _busSeleccionado;
+    if (ficha == null) return;
+
+    final tipo = await showModalBottomSheet<TipoIncidentePasajero>(
+      context: context,
+      builder: (contextSheet) {
+        final tema = Theme.of(contextSheet);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Reportar incidente en el bus', style: tema.textTheme.titleLarge),
+                const SizedBox(height: 6),
+                Text(
+                  'Se validará automáticamente si el bus permanece detenido 5 minutos dentro de un radio de 30 metros.',
+                  style: tema.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 14),
+                for (final opcion in TipoIncidentePasajero.values) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: BotonAccionBusveeret(
+                      etiqueta: opcion.etiqueta,
+                      variante: VarianteBotonBusveeret.secundario,
+                      alPresionar: () => Navigator.of(contextSheet).pop(opcion),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (tipo == null) return;
+
+    setState(() => _enviandoReporte = true);
+    try {
+      await ref.read(proveedorRepositorioReportesIa).reportarIncidentePasajero(
+            viajeBusId: ficha.viaje.id,
+            rutaId: ficha.rutaId,
+            tipo: tipo,
+            latitud: ficha.viaje.latitud,
+            longitud: ficha.viaje.longitud,
+          );
+      await _cargarAlertasRuta(ficha.rutaId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Reporte "${tipo.etiqueta}" enviado. Validando regla 5 min / 30 m.',
+          ),
+        ),
+      );
+    } on ExcepcionApi catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.mensaje);
+    } finally {
+      if (mounted) {
+        setState(() => _enviandoReporte = false);
+      }
+    }
   }
 
   Future<void> _evaluarAlertaParaFicha(
@@ -314,6 +400,48 @@ class _PantallaPasajeroBusState extends ConsumerState<PantallaPasajeroBus> {
                     _FichaDetalleBus(
                       ficha: seleccionado,
                       etaMinutos: etaMostrado ?? seleccionado.eta.etaMinutos,
+                    ),
+                    if (_alertasRuta.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Text('Alertas en esta ruta', style: tema.textTheme.titleMedium),
+                      const SizedBox(height: 6),
+                      for (final alerta in _alertasRuta)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: alerta.estado == EstadoReporteIncidente.activo
+                                ? ColoresBusveeret.alertaRojaFondo
+                                : ColoresBusveeret.turnoAmbarFondo,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                alerta.etiquetaTipo,
+                                style: tema.textTheme.titleMedium,
+                              ),
+                              InsigniaEstado(
+                                texto: alerta.estado.etiqueta,
+                                tono: alerta.estado == EstadoReporteIncidente.activo
+                                    ? TonoInsigniaEstado.alerta
+                                    : TonoInsigniaEstado.pendiente,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                    const SizedBox(height: 14),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Reportar incidente (Waze)',
+                      variante: VarianteBotonBusveeret.secundario,
+                      icono: Icons.report_problem_outlined,
+                      cargando: _enviandoReporte,
+                      alPresionar: _reportarIncidenteWaze,
                     ),
                     if (ConfiguracionEntorno.usarModoSimulado) ...[
                       const SizedBox(height: 14),
