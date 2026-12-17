@@ -7,8 +7,8 @@ El módulo Particular permite a conductores aprobados por SuperAdmin compartir t
 ## Goals / Non-Goals
 
 **Goals:**
-- Garantizar consistencia estricta de `cupos_disponibles` bajo concurrencia mediante operaciones atómicas en MongoDB (`find_one_and_update` con condición `cupos_disponibles >= cantidad_solicitada` o transacciones multi-documento).
-- Soportar emparejamiento geoespacial (`2dsphere`) tanto para rutas `en_curso` como `programadas`.
+- Garantizar consistencia estricta de `cupos_disponibles` bajo concurrencia mediante actualizaciones SQL atómicas condicionadas y transacciones PostgreSQL.
+- Soportar emparejamiento geoespacial con PostGIS tanto para rutas `en_curso` como `programadas`.
 
 **Non-Goals:**
 - Pasarela de pagos in-app para el pasajero.
@@ -16,17 +16,16 @@ El módulo Particular permite a conductores aprobados por SuperAdmin compartir t
 
 ## Decisions
 
-1. **Control atómico de cupos en MongoDB:**
-   - Al aceptar una solicitud, el caso de uso ejecuta una actualización atómica en `rutas_particulares`:
-     - Filtro: `{ "_id": ruta_id, "cupos_disponibles": { "$gte": cantidad_pasajeros }, "estado": { "$in": ["en_curso", "programada"] } }`
-     - Update: `{ "$inc": { "cupos_disponibles": -cantidad_pasajeros } }`
-   - Si no retorna documento modificado, se rechaza la aceptación sin riesgo de overbooking.
-   - Al cancelar o marcar descenso, se ejecuta `$inc: { "cupos_disponibles": +cantidad_pasajeros }` con tope `capacidad_total` dentro de transacción junto al cambio de estado de la reserva.
-2. **Colecciones MongoDB:**
-   - `mascotas`: `_id`, `usuario_id`, `especie`, `raza`, `tamano`, `peso_kg`, `url_carnet_vacunas`.
-   - `vehiculos_particulares`: `_id`, `conductor_id`, `placa`, `tipo_vehiculo`, `capacidad_total`, `foto_url`, `estado_aprobacion`.
-   - `rutas_particulares`: `_id`, `conductor_id`, `vehiculo_id`, `tipo` (`en_curso` | `programada`), `hora_salida`, `geometria` (`2dsphere`), `ubicacion_actual` (`2dsphere`), `precio_individual_cop`, `capacidad_total`, `cupos_disponibles`, `politica_mascotas`.
-   - `reservas_particulares`: `_id`, `ruta_id`, `pasajero_id`, `cantidad_personas`, `lleva_mascota`, `mascota_id`, `estado` (`pendiente` | `aceptada` | `rechazada` | `cancelada` | `completada`).
+1. **Control atómico de cupos en PostgreSQL:**
+   - Al aceptar una solicitud, una sentencia parametrizada decrementa cupos solo si `id = ruta_id`, `cupos_disponibles >= cantidad_solicitada` y el estado permite reservas; devuelve la fila actualizada con `RETURNING`.
+   - Si no devuelve fila, se rechaza la aceptación sin riesgo de overbooking. La actualización de la reserva y el descuento se confirman en una transacción.
+   - Al cancelar o marcar descenso, una actualización transaccional incrementa cupos solo cuando el resultado no supera `capacidad_total`, junto con el cambio de estado de la reserva.
+2. **Modelo relacional en Supabase (PostgreSQL + PostGIS):** claves primarias/foráneas `UUID`, serializadas como `str` por los adaptadores.
+   - `mascotas`: `id`, `usuario_id`, `especie`, `raza`, `tamano`, `peso_kg`, `url_carnet_vacunas`; FK a `usuarios`.
+   - `vehiculos_particulares`: `id`, `conductor_id`, `placa`, `tipo_vehiculo`, `capacidad_total`, `foto_url`, `estado_aprobacion`; FK al usuario conductor e índice único de placa.
+   - `rutas_particulares`: `id`, `conductor_id`, `vehiculo_id`, `tipo` (`en_curso` | `programada`), `hora_salida`, `geometria geography(LineString, 4326)`, `ubicacion_actual geography(Point, 4326)`, `precio_individual_cop`, `capacidad_total`, `cupos_disponibles`, `politica_mascotas`; FKs y GIST para geometría y ubicación.
+   - `reservas_particulares`: `id`, `ruta_id`, `pasajero_id`, `cantidad_personas`, `lleva_mascota`, `mascota_id`, `estado`; FKs e índices por ruta, pasajero y estado.
+   - La búsqueda de proximidad usa `ST_DWithin`. Los adaptadores de `infraestructura/` convierten geometrías con `ST_GeomFromGeoJSON`/`ST_AsGeoJSON`, SRID 4326 y coordenadas `[longitud, latitud]`, preservando exactamente los contratos HTTP y WebSocket existentes.
 
 ## Risks / Trade-offs
 

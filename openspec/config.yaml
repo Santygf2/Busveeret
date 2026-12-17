@@ -8,7 +8,7 @@ context: |
   Restricciones de arquitectura y tecnología:
   - Frontend: aplicación móvil multiplataforma en Flutter (incluye el dashboard administrativo de empresas y el panel de SuperAdmin dentro de la app en esta etapa).
   - Backend: microservicios en Python con FastAPI bajo Arquitectura Hexagonal (puertos y adaptadores).
-  - Base de datos principal de transporte: MongoDB (índices 2dsphere y transacciones atómicas).
+  - Base de datos principal de transporte: Supabase sobre PostgreSQL con PostGIS (UUID, índices GIST y transacciones/actualizaciones atómicas).
   - Tiempo real y mensajería: WebSockets + Redis Pub/Sub.
   - Mapas y ruteo 100% Open Source: OpenStreetMap, MapLibre GL, GTFS estático y GTFS-Realtime, y motor de ruteo self-hosted (OSRM o Valhalla).
   - Pasarela de pagos: Wompi (Colombia) para suscripción/compra de la app por parte de las empresas de bus; los pasajeros pagan en efectivo o acuerdan directo con el conductor.
@@ -16,8 +16,14 @@ context: |
 
 rules:
   proposal:
-    - Indicar explícitamente qué queda dentro del alcance del cambio y qué queda fuera (ej. módulo independiente de Mascotas, Paquetes, Red Social y Empleo fuera del MVP; viajar con mascota dentro de Particular sí forma parte del MVP).
+    - Indicar explícitamente qué queda dentro del alcance del cambio y qué queda
+      fuera (ej. módulo independiente de Mascotas, Paquetes, Red Social y Empleo
+      fuera del MVP; viajar con mascota dentro de Particular sí forma parte del
+      MVP).
   design:
-    - Definir los puertos, adaptadores y fronteras del microservicio bajo Arquitectura Hexagonal y el esquema de colecciones/índices en MongoDB.
+    - Definir los puertos, adaptadores y fronteras del microservicio bajo
+      Arquitectura Hexagonal y el esquema relacional/índices en Supabase (PostgreSQL + PostGIS).
   tasks:
-    - Dividir las tareas por capa hexagonal (dominio, aplicación, infraestructura/adaptadores, Flutter UI) y añadir tareas de verificación.
+    - Dividir las tareas por capa hexagonal (dominio, aplicación,
+      infraestructura/adaptadores, Flutter UI) y añadir tareas de verificación.
+skillsScope: project

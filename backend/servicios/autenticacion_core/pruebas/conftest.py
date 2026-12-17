@@ -5,7 +5,7 @@ from typing import Any
 
 import fakeredis.aioredis
 from httpx import ASGITransport, AsyncClient
-from mongomock_motor import AsyncMongoMockClient
+from compartido.infraestructura.persistencia import BaseDatosMemoria
 import pytest
 import pytest_asyncio
 
@@ -15,9 +15,6 @@ from servicios.autenticacion_core.infraestructura.adaptador_wompi import (
     calcular_checksum_evento_wompi,
 )
 from servicios.autenticacion_core.infraestructura.dependencias import ContenedorCore
-from servicios.autenticacion_core.infraestructura.repositorios_mongo import (
-    asegurar_indices_core,
-)
 from servicios.autenticacion_core.main import crear_aplicacion
 
 
@@ -80,10 +77,8 @@ def construir_payload_webhook_wompi(
 
 @pytest_asyncio.fixture
 async def contexto_integracion(configuracion_pruebas: Configuracion, tmp_path: Path):
-    """Inicializa FastAPI con MongoDB async simulado (Motor) y Redis async simulado."""
-    cliente_mongo = AsyncMongoMockClient()
-    base_datos = cliente_mongo["busveeret_pruebas"]
-    await asegurar_indices_core(base_datos)
+    """Inicializa FastAPI con persistencia en memoria y Redis async simulado."""
+    base_datos = BaseDatosMemoria()
 
     cliente_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     almacenamiento = AdaptadorAlmacenamientoLocal(

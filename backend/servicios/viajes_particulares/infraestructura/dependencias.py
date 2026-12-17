@@ -11,7 +11,7 @@ from compartido.dominio.excepciones import ErrorAutenticacion, ErrorAutorizacion
 from compartido.dominio.puertos_almacenamiento import PuertoAlmacenamientoArchivos
 from compartido.dominio.roles import RolUsuario
 from compartido.infraestructura.almacenamiento_local import AdaptadorAlmacenamientoLocal
-from compartido.infraestructura.mongodb import ConexionMongoDB
+from compartido.infraestructura.persistencia import BaseDatosMemoria, BaseDatosPostgres
 from compartido.infraestructura.redis_cliente import ConexionRedis
 from compartido.infraestructura.seguridad_jwt import DatosTokenJWT, GestorJWT
 from servicios.viajes_particulares.dominio.puertos import (
@@ -22,9 +22,9 @@ from servicios.viajes_particulares.dominio.puertos import (
 from servicios.viajes_particulares.infraestructura.adaptador_redis_notificaciones import (
     AdaptadorRedisNotificacionesParticular,
 )
-from servicios.viajes_particulares.infraestructura.repositorios_mongo import (
-    RepositorioMascotasMongo,
-    RepositorioParticularesMongo,
+from servicios.viajes_particulares.infraestructura.repositorios_postgres import (
+    RepositorioMascotasPostgres,
+    RepositorioParticularesPostgres,
 )
 
 esquema_bearer = HTTPBearer(auto_error=False)
@@ -41,19 +41,12 @@ class ContenedorParticular:
         almacenamiento_externo: PuertoAlmacenamientoArchivos | None = None,
     ) -> None:
         self.configuracion = configuracion or obtener_configuracion()
-        self.mongo = ConexionMongoDB(
-            uri=self.configuracion.mongodb_uri,
-            nombre_base_datos=self.configuracion.mongodb_base_datos,
-        )
         if base_datos_externa is not None:
-            self.mongo.usar_base_datos_externa(base_datos_externa)
+            self.base_datos = base_datos_externa
         elif self.configuracion.modo_memoria:
-            from mongomock_motor import AsyncMongoMockClient
-
-            cliente_mock = AsyncMongoMockClient()
-            self.mongo.usar_base_datos_externa(
-                cliente_mock[self.configuracion.mongodb_base_datos]
-            )
+            self.base_datos = BaseDatosMemoria()
+        else:
+            self.base_datos = BaseDatosPostgres(self.configuracion.database_url)
 
         self.redis = ConexionRedis(url=self.configuracion.redis_url)
         if cliente_redis_externo is not None:
@@ -76,11 +69,11 @@ class ContenedorParticular:
 
     @property
     def repo_mascotas(self) -> PuertoRepositorioMascotas:
-        return RepositorioMascotasMongo(self.mongo.base_datos)
+        return RepositorioMascotasPostgres(self.base_datos)
 
     @property
     def repo_particulares(self) -> PuertoRepositorioParticulares:
-        return RepositorioParticularesMongo(self.mongo.base_datos)
+        return RepositorioParticularesPostgres(self.base_datos)
 
     @property
     def notificaciones(self) -> PuertoNotificacionesTiempoReal:

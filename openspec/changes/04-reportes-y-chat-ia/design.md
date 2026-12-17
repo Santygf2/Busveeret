@@ -24,8 +24,13 @@ Este cambio añade inteligencia operativa al ecosistema Busveeret: reportes conf
    - Los reportes activos se difunden por Redis Pub/Sub al canal `ruta:{ruta_id}` y expiran automáticamente cuando el bus reanuda marcha > 100 m o finaliza el viaje.
 2. **Puerto Hexagonal para el Asistente de IA:**
    - `PuertoAsistenteIA`: método `responder_consulta(mensaje, ubicacion_usuario, contexto_rutas_gtfs) -> RespuestaAsistente`.
-   - **Guardrail en dos capas:** clasificación/prompt de sistema estricto en el dominio + validación de contexto GTFS/paradas reales obtenidas de MongoDB (para evitar alucinaciones de rutas inexistentes).
+   - **Guardrail en dos capas:** clasificación/prompt de sistema estricto en el dominio + validación de contexto GTFS/paradas reales obtenidas de Supabase (PostgreSQL + PostGIS) para evitar alucinaciones de rutas inexistentes.
    - **Adaptadores:** `AdaptadorGemini` (inicial, reutilizando lógica de `aplicaciones/`) y futuro `AdaptadorOllama` (Qwen/Llama self-hosted).
+3. **Persistencia relacional en Supabase (PostgreSQL + PostGIS):**
+   - `reportes_incidentes`: `id UUID`, `ruta_id UUID`, `viaje_bus_id UUID`, `usuario_id UUID`, tipo, estado, fechas de creación/validación y `ubicacion geography(Point, 4326)`, con FK e índices para ruta/estado/fecha y GIST para ubicación.
+   - El repositorio consulta `rutas_bus` del módulo de flota para construir contexto real de rutas y paradas; no duplica esas tablas. La búsqueda espacial usa PostGIS.
+   - Los adaptadores de `infraestructura/` convierten con `ST_GeomFromGeoJSON` y `ST_AsGeoJSON` (SRID 4326), serializan UUID como `str` y mantienen el GeoJSON `[longitud, latitud]` y los contratos HTTP/WebSocket actuales.
+   - Redis conserva sin cambios la ventana deslizante GPS, Pub/Sub y el rate limiting; PostgreSQL guarda reportes y su estado durable.
 
 ## Risks / Trade-offs
 

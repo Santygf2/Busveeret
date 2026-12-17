@@ -11,7 +11,7 @@ from compartido.dominio.excepciones import ErrorAutenticacion, ErrorAutorizacion
 from compartido.dominio.puertos_almacenamiento import PuertoAlmacenamientoArchivos
 from compartido.dominio.roles import EstadoSuscripcionEmpresa, RolUsuario
 from compartido.infraestructura.almacenamiento_local import AdaptadorAlmacenamientoLocal
-from compartido.infraestructura.mongodb import ConexionMongoDB
+from compartido.infraestructura.persistencia import BaseDatosMemoria, BaseDatosPostgres
 from compartido.infraestructura.redis_cliente import ConexionRedis
 from compartido.infraestructura.seguridad_jwt import DatosTokenJWT, GestorJWT
 from servicios.autenticacion_core.dominio.puertos import (
@@ -35,12 +35,12 @@ from servicios.autenticacion_core.infraestructura.adaptador_redis import (
 from servicios.autenticacion_core.infraestructura.adaptador_wompi import (
     AdaptadorPasarelaWompi,
 )
-from servicios.autenticacion_core.infraestructura.repositorios_mongo import (
-    RepositorioConductoresBusMongo,
-    RepositorioEmpresasMongo,
-    RepositorioSolicitudesAprobacionMongo,
-    RepositorioSuscripcionesWompiMongo,
-    RepositorioUsuariosMongo,
+from servicios.autenticacion_core.infraestructura.repositorios_postgres import (
+    RepositorioConductoresBusPostgres,
+    RepositorioEmpresasPostgres,
+    RepositorioSolicitudesAprobacionPostgres,
+    RepositorioSuscripcionesWompiPostgres,
+    RepositorioUsuariosPostgres,
 )
 
 esquema_bearer = HTTPBearer(auto_error=False)
@@ -57,19 +57,12 @@ class ContenedorCore:
         almacenamiento_externo: PuertoAlmacenamientoArchivos | None = None,
     ) -> None:
         self.configuracion = configuracion or obtener_configuracion()
-        self.mongo = ConexionMongoDB(
-            uri=self.configuracion.mongodb_uri,
-            nombre_base_datos=self.configuracion.mongodb_base_datos,
-        )
         if base_datos_externa is not None:
-            self.mongo.usar_base_datos_externa(base_datos_externa)
+            self.base_datos = base_datos_externa
         elif self.configuracion.modo_memoria:
-            from mongomock_motor import AsyncMongoMockClient
-
-            cliente_mock = AsyncMongoMockClient()
-            self.mongo.usar_base_datos_externa(
-                cliente_mock[self.configuracion.mongodb_base_datos]
-            )
+            self.base_datos = BaseDatosMemoria()
+        else:
+            self.base_datos = BaseDatosPostgres(self.configuracion.database_url)
 
         self.redis = ConexionRedis(url=self.configuracion.redis_url)
         if cliente_redis_externo is not None:
@@ -95,23 +88,23 @@ class ContenedorCore:
 
     @property
     def repo_usuarios(self) -> PuertoRepositorioUsuarios:
-        return RepositorioUsuariosMongo(self.mongo.base_datos)
+        return RepositorioUsuariosPostgres(self.base_datos)
 
     @property
     def repo_empresas(self) -> PuertoRepositorioEmpresas:
-        return RepositorioEmpresasMongo(self.mongo.base_datos)
+        return RepositorioEmpresasPostgres(self.base_datos)
 
     @property
     def repo_suscripciones(self) -> PuertoRepositorioSuscripcionesWompi:
-        return RepositorioSuscripcionesWompiMongo(self.mongo.base_datos)
+        return RepositorioSuscripcionesWompiPostgres(self.base_datos)
 
     @property
     def repo_solicitudes(self) -> PuertoRepositorioSolicitudesAprobacion:
-        return RepositorioSolicitudesAprobacionMongo(self.mongo.base_datos)
+        return RepositorioSolicitudesAprobacionPostgres(self.base_datos)
 
     @property
     def repo_conductores_bus(self) -> PuertoRepositorioConductoresBus:
-        return RepositorioConductoresBusMongo(self.mongo.base_datos)
+        return RepositorioConductoresBusPostgres(self.base_datos)
 
     @property
     def almacen_otp_sesiones(self) -> PuertoAlmacenamientoOTPYSesiones:

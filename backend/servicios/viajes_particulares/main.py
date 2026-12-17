@@ -8,9 +8,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from compartido.infraestructura.manejadores_error import registrar_manejadores_excepciones
 from servicios.viajes_particulares.infraestructura.dependencias import ContenedorParticular
-from servicios.viajes_particulares.infraestructura.repositorios_mongo import (
-    asegurar_indices_particular,
-)
 from servicios.viajes_particulares.infraestructura.rutas_mascotas import (
     router as router_mascotas,
 )
@@ -30,17 +27,20 @@ def crear_aplicacion_particular(
 
     @asynccontextmanager
     async def ciclo_vida(_app: FastAPI) -> AsyncIterator[None]:
-        await asegurar_indices_particular(contenedor_activo.mongo.base_datos)
-        yield
-        await contenedor_activo.redis.cerrar()
-        await contenedor_activo.mongo.cerrar()
+        try:
+            await contenedor_activo.base_datos.conectar()
+            yield
+        finally:
+            await contenedor_activo.base_datos.cerrar()
+            if contenedor is None:
+                await contenedor_activo.redis.cerrar()
 
     aplicacion = FastAPI(
         title="Busveeret — Servicio de Viajes Particulares y Mascotas",
         description=(
             "Microservicio del Módulo 03: registro de mascotas con carnet de vacunas obligatorio, "
             "publicación de rutas particulares en curso y programadas con política de mascotas, "
-            "búsqueda geoespacial 2dsphere y control atómico de cupos en MongoDB."
+            "búsqueda geoespacial con PostGIS y control atómico de cupos en PostgreSQL."
         ),
         version="1.0.0",
         lifespan=ciclo_vida,

@@ -9,7 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from compartido.configuracion import Configuracion, obtener_configuracion
 from compartido.dominio.excepciones import ErrorAutenticacion, ErrorAutorizacion
 from compartido.dominio.roles import RolUsuario
-from compartido.infraestructura.mongodb import ConexionMongoDB
+from compartido.infraestructura.persistencia import BaseDatosMemoria, BaseDatosPostgres
 from compartido.infraestructura.redis_cliente import ConexionRedis
 from compartido.infraestructura.seguridad_jwt import DatosTokenJWT, GestorJWT
 from servicios.reportes_chat_ia.dominio.puertos import (
@@ -25,8 +25,8 @@ from servicios.reportes_chat_ia.infraestructura.evaluador_redis_gps import (
     EvaluadorPermanenciaRedis,
     LimitadorTasaRedis,
 )
-from servicios.reportes_chat_ia.infraestructura.repositorios_mongo import (
-    RepositorioReportesMongo,
+from servicios.reportes_chat_ia.infraestructura.repositorios_postgres import (
+    RepositorioReportesPostgres,
 )
 
 esquema_bearer = HTTPBearer(auto_error=False)
@@ -43,19 +43,12 @@ class ContenedorReportesIA:
         asistente_ia_externo: PuertoAsistenteIA | None = None,
     ) -> None:
         self.configuracion = configuracion or obtener_configuracion()
-        self.mongo = ConexionMongoDB(
-            uri=self.configuracion.mongodb_uri,
-            nombre_base_datos=self.configuracion.mongodb_base_datos,
-        )
         if base_datos_externa is not None:
-            self.mongo.usar_base_datos_externa(base_datos_externa)
+            self.base_datos = base_datos_externa
         elif self.configuracion.modo_memoria:
-            from mongomock_motor import AsyncMongoMockClient
-
-            cliente_mock = AsyncMongoMockClient()
-            self.mongo.usar_base_datos_externa(
-                cliente_mock[self.configuracion.mongodb_base_datos]
-            )
+            self.base_datos = BaseDatosMemoria()
+        else:
+            self.base_datos = BaseDatosPostgres(self.configuracion.database_url)
 
         self.redis = ConexionRedis(url=self.configuracion.redis_url)
         if cliente_redis_externo is not None:
@@ -74,7 +67,7 @@ class ContenedorReportesIA:
 
     @property
     def repo_reportes(self) -> PuertoRepositorioReportes:
-        return RepositorioReportesMongo(self.mongo.base_datos)
+        return RepositorioReportesPostgres(self.base_datos)
 
     @property
     def evaluador_gps(self) -> PuertoEvaluadorPermanenciaGPS:
