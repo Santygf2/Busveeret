@@ -9,9 +9,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from compartido.configuracion import Configuracion, obtener_configuracion
 from compartido.infraestructura.manejadores_error import registrar_manejadores_excepciones
 from servicios.flota_bus_gtfs.infraestructura.dependencias import ContenedorFlota
-from servicios.flota_bus_gtfs.infraestructura.repositorios_mongo import (
-    asegurar_indices_flota,
-)
 from servicios.flota_bus_gtfs.infraestructura.routers import (
     conductor_bus,
     flota_empresa,
@@ -23,17 +20,19 @@ def crear_aplicacion(
     contenedor: ContenedorFlota | None = None,
     configuracion: Configuracion | None = None,
 ) -> FastAPI:
-    """Construye la aplicación FastAPI del Módulo 02 con OpenAPI en español e índices `2dsphere`."""
+    """Construye la aplicación FastAPI del Módulo 02 con OpenAPI en español."""
     cfg = configuracion or (contenedor.configuracion if contenedor else obtener_configuracion())
     contenedor_activo = contenedor or ContenedorFlota(configuracion=cfg)
 
     @asynccontextmanager
     async def ciclo_vida(app: FastAPI) -> AsyncIterator[None]:
-        await asegurar_indices_flota(contenedor_activo.mongo.base_datos)
-        yield
-        if contenedor is None:
-            contenedor_activo.mongo.cerrar()
-            await contenedor_activo.redis.cerrar()
+        try:
+            await contenedor_activo.base_datos.conectar()
+            yield
+        finally:
+            await contenedor_activo.base_datos.cerrar()
+            if contenedor is None:
+                await contenedor_activo.redis.cerrar()
 
     app = FastAPI(
         title="Busveeret — API Flota de Buses, GTFS-RT y Tiempo Real",

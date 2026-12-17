@@ -1,11 +1,11 @@
-"""5.2 Pruebas de integración WebSocket + Redis Pub/Sub + MongoDB `2dsphere` con múltiples buses y pasajeros."""
+"""5.2 Pruebas de integración WebSocket + Redis Pub/Sub en modo memoria con múltiples buses y pasajeros."""
 
 import asyncio
 
 import fakeredis.aioredis
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
-from mongomock_motor import AsyncMongoMockClient
+from compartido.infraestructura.persistencia import BaseDatosMemoria
 import pytest
 import pytest_asyncio
 
@@ -15,9 +15,6 @@ from servicios.flota_bus_gtfs.infraestructura.adaptador_redis_pubsub import (
     AdaptadorRedisTiempoReal,
 )
 from servicios.flota_bus_gtfs.infraestructura.dependencias import ContenedorFlota
-from servicios.flota_bus_gtfs.infraestructura.repositorios_mongo import (
-    asegurar_indices_flota,
-)
 from servicios.flota_bus_gtfs.main import crear_aplicacion
 
 
@@ -34,14 +31,12 @@ def configuracion_flota() -> Configuracion:
 
 @pytest_asyncio.fixture
 async def contexto_flota(configuracion_flota: Configuracion):
-    cliente_mongo = AsyncMongoMockClient()
-    base_datos = cliente_mongo["busveeret_flota_pruebas"]
-    await asegurar_indices_flota(base_datos)
+    base_datos = BaseDatosMemoria()
 
     # Sembrar empresa de ejemplo en colección compartida `empresas`
     empresa_id = "empresa-cali-001"
-    await base_datos["empresas"].insert_one(
-        {"_id": empresa_id, "razon_social": "Transportes Cali Express S.A.S."}
+    await base_datos["empresas"].insertar(
+        {"id": empresa_id, "razon_social": "Transportes Cali Express S.A.S."}
     )
 
     cliente_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
@@ -75,14 +70,10 @@ async def contexto_flota(configuracion_flota: Configuracion):
 
 
 @pytest.mark.asyncio
-async def test_indices_2dsphere_creados_y_openapi_flota(contexto_flota) -> None:
+async def test_contrato_openapi_flota(contexto_flota) -> None:
     base_datos = contexto_flota["base_datos"]
     cliente = contexto_flota["cliente"]
 
-    indices_rutas = await base_datos["rutas_bus"].index_information()
-    indices_viajes = await base_datos["viajes_bus_activos"].index_information()
-    assert "idx_rutas_bus_geometria_2dsphere" in indices_rutas
-    assert "idx_viajes_bus_ubicacion_2dsphere" in indices_viajes
 
     resp_openapi = await cliente.get("/openapi.json")
     assert resp_openapi.status_code == 200
@@ -307,8 +298,7 @@ def test_websocket_conductor_envia_gps_y_pasajero_recibe_en_vivo(
     configuracion_flota: Configuracion,
 ) -> None:
     """Prueba end-to-end sobre WebSocket real (`/conductor-bus/viaje/ws` -> Redis -> `/pasajero/buses/ws`)."""
-    cliente_mongo = AsyncMongoMockClient()
-    base_datos = cliente_mongo["busveeret_ws_pruebas"]
+    base_datos = BaseDatosMemoria()
     cliente_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
 
     contenedor = ContenedorFlota(

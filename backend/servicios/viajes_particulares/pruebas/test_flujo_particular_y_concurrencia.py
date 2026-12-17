@@ -6,15 +6,12 @@ from datetime import datetime, timedelta, timezone
 import fakeredis.aioredis
 import httpx
 import pytest
-from mongomock_motor import AsyncMongoMockClient
+from compartido.infraestructura.persistencia import BaseDatosMemoria
 
 from compartido.configuracion import Configuracion
 from compartido.dominio.roles import RolUsuario
 from compartido.infraestructura.almacenamiento_local import AdaptadorAlmacenamientoLocal
 from servicios.viajes_particulares.infraestructura.dependencias import ContenedorParticular
-from servicios.viajes_particulares.infraestructura.repositorios_mongo import (
-    asegurar_indices_particular,
-)
 from servicios.viajes_particulares.main import crear_aplicacion_particular
 
 
@@ -25,9 +22,7 @@ async def entorno_particular(tmp_path):
         jwt_secreto="secreto_pruebas_modulo_03_busveeret_2026_seguro",
         almacenamiento_directorio_local=str(tmp_path),
     )
-    cliente_mongo = AsyncMongoMockClient()
-    bd = cliente_mongo["busveeret_particular_test"]
-    await asegurar_indices_particular(bd)
+    bd = BaseDatosMemoria()
 
     redis_fake = fakeredis.aioredis.FakeRedis(decode_responses=True)
     almacenamiento = AdaptadorAlmacenamientoLocal(
@@ -72,8 +67,8 @@ async def test_concurrencia_ultimo_cupo_cero_overbooking(entorno_particular) -> 
     headers = entorno_particular["headers"]
 
     conductor_id = "cond-part-1"
-    await bd["usuarios"].insert_one(
-        {"_id": conductor_id, "estado_conductor_particular": "aprobado"}
+    await bd["usuarios"].insertar(
+        {"id": conductor_id, "estado_conductor_particular": "aprobado"}
     )
     h_cond = headers(conductor_id, RolUsuario.CONDUCTOR_PARTICULAR)
 
@@ -157,8 +152,8 @@ async def test_concurrencia_ultimo_cupo_cero_overbooking(entorno_particular) -> 
     for conf in conflictos:
         assert conf.json()["codigo"] == "CUPOS_INSUFICIENTES"
 
-    # 5. Verificar integridad en MongoDB: cupos_disponibles == 0 (cero overbooking)
-    ruta_doc = await bd["rutas_particulares"].find_one({"_id": ruta_id})
+    # 5. Verificar integridad en memoria: cupos_disponibles == 0 (cero overbooking)
+    ruta_doc = await bd["rutas_particulares"].obtener({"id": ruta_id})
     assert ruta_doc["cupos_disponibles"] == 0
 
     # 6. Verificar doble aceptación concurrente de la misma reserva tampoco duplica descuento
@@ -181,7 +176,7 @@ async def test_concurrencia_ultimo_cupo_cero_overbooking(entorno_particular) -> 
         cliente.post(f"/particulares/reservas/{pendientes[0]}/aceptar", headers=h_cond),
     )
     assert sorted(r.status_code for r in doble) == [200, 409]
-    ruta_doc_post = await bd["rutas_particulares"].find_one({"_id": ruta_id})
+    ruta_doc_post = await bd["rutas_particulares"].obtener({"id": ruta_id})
     assert ruta_doc_post["cupos_disponibles"] == 1
 
 
@@ -194,14 +189,10 @@ async def test_filtrado_politica_mascotas_y_flujo_completo_en_curso_y_programado
     bd = entorno_particular["bd"]
     headers = entorno_particular["headers"]
 
-    # Verificar índices 2dsphere en rutas_particulares
-    indices = await bd["rutas_particulares"].index_information()
-    assert "idx_rutas_particulares_geometria_2dsphere" in indices
-    assert "idx_rutas_particulares_ubicacion_2dsphere" in indices
 
     # 1. Conductor NO aprobado no puede registrar vehículo
-    await bd["usuarios"].insert_one(
-        {"_id": "cond-pendiente", "estado_conductor_particular": "pendiente"}
+    await bd["usuarios"].insertar(
+        {"id": "cond-pendiente", "estado_conductor_particular": "pendiente"}
     )
     resp_bloqueado = await cliente.post(
         "/particulares/vehiculos",
@@ -220,10 +211,10 @@ async def test_filtrado_politica_mascotas_y_flujo_completo_en_curso_y_programado
     # 2. Dos conductores aprobados publican rutas:
     #    - Conductor A: ruta EN_CURSO solo perros pequeños
     #    - Conductor B: ruta PROGRAMADA futura perros y gatos hasta grandes
-    await bd["usuarios"].insert_many(
+    await bd["usuarios"].insertar_varias(
         [
-            {"_id": "cond-a", "estado_conductor_particular": "aprobado"},
-            {"_id": "cond-b", "estado_conductor_particular": "aprobado"},
+            {"id": "cond-a", "estado_conductor_particular": "aprobado"},
+            {"id": "cond-b", "estado_conductor_particular": "aprobado"},
         ]
     )
     h_a = headers("cond-a", RolUsuario.CONDUCTOR_PARTICULAR)

@@ -17,9 +17,8 @@ class Configuracion(BaseSettings):
     nivel_log: str = "INFO"
     modo_memoria: bool = False
 
-    # MongoDB
-    mongodb_uri: str = "mongodb://localhost:27017"
-    mongodb_base_datos: str = "busveeret"
+    # PostgreSQL / Supabase
+    database_url: str | None = None
 
     # Redis
     redis_url: str = "redis://localhost:6379/0"
