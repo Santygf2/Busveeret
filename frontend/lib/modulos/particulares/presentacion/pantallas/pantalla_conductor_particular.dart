@@ -514,9 +514,9 @@ class _BloqueRutaConductor extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: ColoresBusveeret.superficieClara,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: ColoresBusveeret.bordeClaro),
+                  color: tema.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: tema.colorScheme.outline),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

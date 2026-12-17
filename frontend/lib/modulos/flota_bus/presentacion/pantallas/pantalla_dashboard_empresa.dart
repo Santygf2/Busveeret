@@ -552,12 +552,13 @@ class _FranjaContadoresFlota extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: ColoresBusveeret.superficieClara,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ColoresBusveeret.bordeClaro),
+        color: tema.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tema.colorScheme.outline),
       ),
       child: Row(
         children: [
@@ -572,14 +573,14 @@ class _FranjaContadoresFlota extends StatelessWidget {
             child: _DatoMetrica(
               etiqueta: 'Habilitados',
               valor: '${tablero.conductoresHabilitados}',
-              color: ColoresBusveeret.rutaCian,
+              color: tema.colorScheme.primary,
             ),
           ),
           Expanded(
             child: _DatoMetrica(
               etiqueta: 'Total flota',
               valor: '${tablero.totalConductores}',
-              color: ColoresBusveeret.tinta,
+              color: tema.colorScheme.onSurface,
             ),
           ),
         ],

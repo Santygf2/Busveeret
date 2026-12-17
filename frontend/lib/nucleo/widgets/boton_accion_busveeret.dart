@@ -45,33 +45,36 @@ class BotonAccionBusveeret extends StatelessWidget {
         borde = BorderSide.none;
       case VarianteBotonBusveeret.secundario:
         colorFondo = esOscuro
-            ? ColoresBusveeret.superficieCabina
+            ? ColoresBusveeret.superficieVariante.withValues(alpha: 0.75)
             : ColoresBusveeret.superficieClara;
         colorContenido = tema.colorScheme.onSurface;
-        borde = BorderSide(color: tema.colorScheme.outline, width: 1.2);
+        borde = BorderSide(
+          color: tema.colorScheme.outline.withValues(alpha: 0.85),
+          width: 1,
+        );
       case VarianteBotonBusveeret.peligro:
         colorFondo = esOscuro
-            ? ColoresBusveeret.alertaRojaCabina
-            : ColoresBusveeret.alertaRoja;
-        colorContenido = esOscuro ? ColoresBusveeret.asfalto : Colors.white;
+            ? const Color(0xFF9E3B46)
+            : const Color(0xFFC0392B);
+        colorContenido = const Color(0xFFF8FAFC);
         borde = BorderSide.none;
     }
 
     final boton = SizedBox(
-      height: 52,
+      height: 48,
       width: expandirAncho ? double.infinity : null,
       child: ElevatedButton(
         onPressed: habilitado ? alPresionar : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: colorFondo,
           foregroundColor: colorContenido,
-          disabledBackgroundColor: colorFondo.withValues(alpha: 0.45),
-          disabledForegroundColor: colorContenido.withValues(alpha: 0.7),
+          disabledBackgroundColor: colorFondo.withValues(alpha: 0.40),
+          disabledForegroundColor: colorContenido.withValues(alpha: 0.65),
           elevation: 0,
           shadowColor: Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             side: borde,
           ),
         ),

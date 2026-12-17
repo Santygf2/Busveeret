@@ -21,7 +21,12 @@ import '../../modelos/modelos_particulares.dart';
 /// - Mapa OSM + listado de vehículos en curso y programados compatibles.
 /// - Ficha con placa, nombre del conductor, precio COP, cupos, ETA y seguimiento de solicitud.
 class PantallaPasajeroParticular extends ConsumerStatefulWidget {
-  const PantallaPasajeroParticular({super.key});
+  const PantallaPasajeroParticular({
+    super.key,
+    this.mostrarAppBar = true,
+  });
+
+  final bool mostrarAppBar;
 
   @override
   ConsumerState<PantallaPasajeroParticular> createState() =>
@@ -176,15 +181,18 @@ class _PantallaPasajeroParticularState
         .toList();
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: const Text('Viajes particulares'),
-      ),
+      appBar: widget.mostrarAppBar
+          ? AppBar(
+              leading: IconButton(
+                tooltip: 'Volver',
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+              title: const Text('Viajes particulares'),
+            )
+          : null,
       body: SafeArea(
+        bottom: widget.mostrarAppBar,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
@@ -247,7 +255,7 @@ class _PantallaPasajeroParticularState
                       Text(
                         '$_cantidadPersonas',
                         style: TipografiaBusveeret.credencialTabular(
-                          color: ColoresBusveeret.tinta,
+                          color: tema.colorScheme.onSurface,
                           tamano: 20,
                         ),
                       ),

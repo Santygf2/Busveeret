@@ -25,7 +25,12 @@ class _TurnoChat {
 
 /// Pantalla de Chat IA exclusivamente acotado a transporte y rutas reales (Tarea 4.3).
 class PantallaChatIaTransporte extends ConsumerStatefulWidget {
-  const PantallaChatIaTransporte({super.key});
+  const PantallaChatIaTransporte({
+    super.key,
+    this.mostrarAppBar = true,
+  });
+
+  final bool mostrarAppBar;
 
   @override
   ConsumerState<PantallaChatIaTransporte> createState() =>
@@ -119,15 +124,18 @@ class _PantallaChatIaTransporteState
     final tema = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Volver',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: const Text('Asistente de rutas'),
-      ),
+      appBar: widget.mostrarAppBar
+          ? AppBar(
+              leading: IconButton(
+                tooltip: 'Volver',
+                onPressed: () => context.pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+              title: const Text('Asistente de rutas'),
+            )
+          : null,
       body: SafeArea(
+        bottom: widget.mostrarAppBar,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
@@ -233,12 +241,11 @@ class _BurbujaChatTransporte extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final fondo = turno.esUsuario
-        ? ColoresBusveeret.asfalto
+        ? ColoresBusveeret.rutaCianFondo
         : (!turno.esDominioTransporte
             ? ColoresBusveeret.turnoAmbarFondo
-            : ColoresBusveeret.superficieClara);
-    final textoColor =
-        turno.esUsuario ? ColoresBusveeret.tintaClara : ColoresBusveeret.tinta;
+            : tema.colorScheme.surface);
+    final textoColor = tema.colorScheme.onSurface;
 
     return Align(
       alignment: turno.esUsuario ? Alignment.centerRight : Alignment.centerLeft,
@@ -248,14 +255,14 @@ class _BurbujaChatTransporte extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 400),
         decoration: BoxDecoration(
           color: fondo,
-          borderRadius: BorderRadius.circular(12),
-          border: turno.esUsuario
-              ? null
-              : Border.all(
-                  color: turno.esDominioTransporte
-                      ? ColoresBusveeret.bordeClaro
-                      : ColoresBusveeret.turnoAmbar.withValues(alpha: 0.4),
-                ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: turno.esUsuario
+                ? ColoresBusveeret.rutaCianCabina.withValues(alpha: 0.45)
+                : (turno.esDominioTransporte
+                    ? tema.colorScheme.outline
+                    : ColoresBusveeret.turnoAmbar.withValues(alpha: 0.4)),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,7 +287,7 @@ class _BurbujaChatTransporte extends StatelessWidget {
                   child: Text(
                     '${parada.nombreRuta} · ${parada.paradaCercana ?? parada.origen} (${parada.distanciaMetros.round()} m)',
                     style: tema.textTheme.labelMedium?.copyWith(
-                      color: ColoresBusveeret.tinta,
+                      color: ColoresBusveeret.tintaClara,
                     ),
                   ),
                 ),

@@ -212,9 +212,9 @@ class _PantallaPagoWompiEmpresaState
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: ColoresBusveeret.superficieClara,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: ColoresBusveeret.bordeClaro),
+                        color: tema.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: tema.colorScheme.outline),
                       ),
                       child: Row(
                         children: [
@@ -274,9 +274,9 @@ class _PantallaPagoWompiEmpresaState
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: ColoresBusveeret.superficieClara,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: ColoresBusveeret.bordeClaro),
+                          color: tema.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: tema.colorScheme.outline),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,7 +291,7 @@ class _PantallaPagoWompiEmpresaState
                                 _tarifaMensualCop,
                               ),
                               style: TipografiaBusveeret.credencialTabular(
-                                color: ColoresBusveeret.tinta,
+                                color: tema.colorScheme.onSurface,
                                 tamano: 28,
                               ),
                             ),
@@ -393,7 +393,7 @@ class _ResumenCheckoutWompi extends StatelessWidget {
           Text(
             'Referencia: ${checkout.referenciaPago}',
             style: TipografiaBusveeret.credencialTabular(
-              color: ColoresBusveeret.tinta,
+              color: tema.colorScheme.onSurface,
               tamano: 15,
             ),
           ),
@@ -435,7 +435,7 @@ class _FilaSuscripcion extends StatelessWidget {
                 Text(
                   suscripcion.referenciaPago,
                   style: TipografiaBusveeret.credencialTabular(
-                    color: ColoresBusveeret.tinta,
+                    color: tema.colorScheme.onSurface,
                     tamano: 15,
                   ),
                 ),

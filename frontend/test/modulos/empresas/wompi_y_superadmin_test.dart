@@ -1,4 +1,5 @@
 import 'package:busveeret_app/app/aplicacion_busveeret.dart';
+import 'package:busveeret_app/app/rutas/enrutador_app.dart';
 import 'package:busveeret_app/modulos/autenticacion/datos/repositorio_autenticacion.dart';
 import 'package:busveeret_app/modulos/autenticacion/estado/controlador_sesion.dart';
 import 'package:busveeret_app/modulos/empresas/datos/repositorio_empresas.dart';
@@ -11,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 Widget _construirAppPruebas() {
   return ProviderScope(
     overrides: [
+      proveedorMostrarSplash.overrideWithValue(false),
       proveedorRepositorioAutenticacion.overrideWithValue(
         RepositorioAutenticacionSimulado(retardoSimulado: Duration.zero),
       ),

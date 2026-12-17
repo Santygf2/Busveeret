@@ -230,12 +230,12 @@ class _FilaCertificado extends StatelessWidget {
             decoration: BoxDecoration(
               color: cargado
                   ? ColoresBusveeret.operacionVerdeFondo
-                  : ColoresBusveeret.superficieClara,
+                  : tema.colorScheme.surface,
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: cargado
                     ? ColoresBusveeret.operacionVerde
-                    : ColoresBusveeret.bordeClaro,
+                    : tema.colorScheme.outline,
               ),
             ),
             child: cargado
