@@ -20,13 +20,16 @@ class EncabezadoMarcaBusveeret extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 36,
-          height: 36,
-          padding: const EdgeInsets.all(3),
+          width: 34,
+          height: 34,
+          padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: ColoresBusveeret.asfalto,
-            border: Border.all(color: acento, width: 1.6),
+            color: ColoresBusveeret.superficieCabina,
+            border: Border.all(
+              color: acento.withValues(alpha: 0.45),
+              width: 1.2,
+            ),
           ),
           child: ClipOval(
             child: Image.asset(
