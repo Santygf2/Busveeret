@@ -58,7 +58,7 @@ void main() {
       await tester.tap(find.text('Entrar al panel empresarial'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Panel administrativo de empresa'), findsOneWidget);
+      expect(find.text('Panel de flota empresarial'), findsOneWidget);
       expect(find.text('BUS-A1B2C3'), findsOneWidget);
     });
 
@@ -90,9 +90,9 @@ void main() {
       await tester.tap(find.text('Iniciar turno'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Turno de conductor de bus'), findsOneWidget);
-      expect(find.text('Jairo Ramírez'), findsOneWidget);
-      expect(find.text('BUS-A1B2C3'), findsOneWidget);
+      expect(find.text('Cabina de turno'), findsOneWidget);
+      expect(find.textContaining('Jairo Ramírez'), findsOneWidget);
+      expect(find.textContaining('BUS-A1B2C3'), findsOneWidget);
     });
 
     testWidgets('permite abrir el formulario de registro de empresa',

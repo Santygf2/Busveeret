@@ -5,8 +5,14 @@ import '../../modulos/autenticacion/presentacion/pantallas/pantalla_acceso.dart'
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_certificados_particular.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_panel_usuario.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_registro_empresa.dart';
-import '../../modulos/autenticacion/presentacion/pantallas/pantalla_sesion_destino.dart';
 import '../../modulos/empresas/presentacion/pantallas/pantalla_pago_wompi_empresa.dart';
+import '../../modulos/flota_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
+import '../../modulos/flota_bus/presentacion/pantallas/pantalla_dashboard_empresa.dart';
+import '../../modulos/flota_bus/presentacion/pantallas/pantalla_pasajero_bus.dart';
+import '../../modulos/particulares/presentacion/pantallas/pantalla_conductor_particular.dart';
+import '../../modulos/particulares/presentacion/pantallas/pantalla_pasajero_particular.dart';
+import '../../modulos/particulares/presentacion/pantallas/pantalla_registro_mascota.dart';
+import '../../modulos/reportes_ia/presentacion/pantallas/pantalla_chat_ia.dart';
 import '../../modulos/superadmin/presentacion/pantallas/pantalla_panel_superadmin.dart';
 import 'rutas_app.dart';
 
@@ -38,8 +44,28 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
         builder: (context, state) => const PantallaPanelUsuario(),
       ),
       GoRoute(
+        path: RutasApp.pasajeroBuses,
+        builder: (context, state) => const PantallaPasajeroBus(),
+      ),
+      GoRoute(
+        path: RutasApp.pasajeroParticular,
+        builder: (context, state) => const PantallaPasajeroParticular(),
+      ),
+      GoRoute(
+        path: RutasApp.chatIaTransporte,
+        builder: (context, state) => const PantallaChatIaTransporte(),
+      ),
+      GoRoute(
+        path: RutasApp.registroMascota,
+        builder: (context, state) => const PantallaRegistroMascota(),
+      ),
+      GoRoute(
         path: RutasApp.panelConductorParticular,
         builder: (context, state) => const PantallaPanelUsuario(),
+      ),
+      GoRoute(
+        path: RutasApp.gestionConductorParticular,
+        builder: (context, state) => const PantallaConductorParticular(),
       ),
       GoRoute(
         path: RutasApp.certificadosParticular,
@@ -47,12 +73,7 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RutasApp.panelConductorBus,
-        builder: (context, state) => const PantallaSesionDestino(
-          tituloPanel: 'Turno de conductor de bus',
-          descripcionPanel:
-              'Acceso de cabina validado con cédula y código único de empresa.',
-          usarCabinaOscura: true,
-        ),
+        builder: (context, state) => const PantallaConductorBus(),
       ),
       GoRoute(
         path: RutasApp.pagoWompiEmpresa,
@@ -60,11 +81,7 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RutasApp.panelEmpresa,
-        builder: (context, state) => const PantallaSesionDestino(
-          tituloPanel: 'Panel administrativo de empresa',
-          descripcionPanel:
-              'Suscripción activa verificada. Lista para gestión de flota y conductores.',
-        ),
+        builder: (context, state) => const PantallaDashboardEmpresa(),
       ),
       GoRoute(
         path: RutasApp.panelSuperAdmin,

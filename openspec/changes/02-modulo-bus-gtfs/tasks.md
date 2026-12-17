@@ -16,11 +16,11 @@
 - [x] 3.3 Implementar endpoints REST y WebSockets (`/flota/conductores`, `/flota/rutas`, `/conductor-bus/viaje`, `/pasajero/buses/ws`).
 
 ## 4. Flutter UI (MapLibre GL + Voz)
-- [ ] 4.1 Extraer flujos y componentes reutilizables de `aplicaciones/BusVeeret-iOS` y `aplicaciones/BusVeeret`.
-- [ ] 4.2 Integrar MapLibre GL con tiles OpenStreetMap para mapas de empresa y pasajero.
-- [ ] 4.3 Construir Dashboard Empresa in-app (CRUD conductores/horarios, rutas/desvíos, paradas opcionales, mapa en vivo activos vs. totales).
-- [ ] 4.4 Construir vista Conductor de Bus (selección de ruta, validación visual de turno, transmisión GPS en segundo plano, finalizar ruta).
-- [ ] 4.5 Construir vista Pasajero Bus (buscador de destino, buses en vivo, ficha con ruta resaltada/paradas/ETA y motor de alertas de voz pregrabada a 5, 3 y 1 min).
+- [x] 4.1 Extraer flujos y componentes reutilizables de `aplicaciones/BusVeeret-iOS` y `aplicaciones/BusVeeret`.
+- [x] 4.2 Integrar MapLibre GL con tiles OpenStreetMap para mapas de empresa y pasajero.
+- [x] 4.3 Construir Dashboard Empresa in-app (CRUD conductores/horarios, rutas/desvíos, paradas opcionales, mapa en vivo activos vs. totales).
+- [x] 4.4 Construir vista Conductor de Bus (selección de ruta, validación visual de turno, transmisión GPS en segundo plano, finalizar ruta).
+- [x] 4.5 Construir vista Pasajero Bus (buscador de destino, buses en vivo, ficha con ruta resaltada/paradas/ETA y motor de alertas de voz pregrabada a 5, 3 y 1 min).
 
 ## 5. Verificación
 - [x] 5.1 Pruebas unitarias de regla de horario (margen 10 min y bloqueo por imposibilidad de finalizar).

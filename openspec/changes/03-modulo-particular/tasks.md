@@ -16,9 +16,9 @@
 - [x] 3.3 Exponer endpoints REST y WebSocket (`/mascotas`, `/particulares/rutas`, `/particulares/reservas`).
 
 ## 4. Flutter UI
-- [ ] 4.1 Construir formulario de registro de mascota (especie, raza, tamaño, peso, foto carnet de vacunas) reutilizable desde perfil y flujo Particular.
-- [ ] 4.2 Construir dashboard de Conductor Particular (crear ruta en curso o programada, política de mascotas, precio, gestión de solicitudes entrantes y descenso).
-- [ ] 4.3 Construir vista Pasajero Particular (selector de personas/mascota/destino, mapa + lista de programados, ficha con placa/foto/precio/ETA y seguimiento de solicitud).
+- [x] 4.1 Construir formulario de registro de mascota (especie, raza, tamaño, peso, foto carnet de vacunas) reutilizable desde perfil y flujo Particular.
+- [x] 4.2 Construir dashboard de Conductor Particular (crear ruta en curso o programada, política de mascotas, precio, gestión de solicitudes entrantes y descenso).
+- [x] 4.3 Construir vista Pasajero Particular (selector de personas/mascota/destino, mapa + lista de programados, ficha con placa/foto/precio/ETA y seguimiento de solicitud).
 
 ## 5. Verificación
 - [x] 5.1 Pruebas de concurrencia simulando solicitudes simultáneas sobre el último cupo disponible para garantizar cero overbooking.

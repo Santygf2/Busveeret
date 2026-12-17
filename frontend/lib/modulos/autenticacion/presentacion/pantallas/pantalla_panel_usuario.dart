@@ -78,8 +78,47 @@ class PantallaPanelUsuario extends ConsumerWidget {
                         : 'Buses y rutas cercanas',
                     descripcion: esConductorParticular
                         ? 'En el Módulo 03 podrás publicar viajes en curso o programados con política de mascotas.'
-                        : 'En los Módulos 02 y 03 podrás ver buses en vivo con alertas de voz y reservar cupos particulares.',
+                        : 'Consulta el mapa OpenStreetMap en vivo, precios, paradas oficiales y alertas de voz a 5, 3 y 1 minuto.',
                   ),
+                  if (!esConductorParticular) ...[
+                    const SizedBox(height: 16),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Ver buses en tiempo real',
+                      icono: Icons.directions_bus_rounded,
+                      alPresionar: () => context.push(RutasApp.pasajeroBuses),
+                    ),
+                    const SizedBox(height: 10),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Buscar viaje particular',
+                      variante: VarianteBotonBusveeret.secundario,
+                      icono: Icons.directions_car_outlined,
+                      alPresionar: () =>
+                          context.push(RutasApp.pasajeroParticular),
+                    ),
+                    const SizedBox(height: 10),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Registrar mascota',
+                      variante: VarianteBotonBusveeret.secundario,
+                      icono: Icons.pets_rounded,
+                      alPresionar: () => context.push(RutasApp.registroMascota),
+                    ),
+                    const SizedBox(height: 10),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Asistente IA de rutas',
+                      variante: VarianteBotonBusveeret.secundario,
+                      icono: Icons.chat_bubble_outline_rounded,
+                      alPresionar: () =>
+                          context.push(RutasApp.chatIaTransporte),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 16),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Gestionar rutas particulares',
+                      icono: Icons.directions_car_outlined,
+                      alPresionar: () =>
+                          context.push(RutasApp.gestionConductorParticular),
+                    ),
+                  ],
                   const SizedBox(height: 28),
                   BotonAccionBusveeret(
                     etiqueta: 'Cerrar sesión',

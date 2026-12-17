@@ -15,9 +15,9 @@
 - [x] 3.3 Exponer endpoints REST y WebSocket (`/reportes/conductor`, `/reportes/pasajero`, `/asistente-ia/consultar`).
 
 ## 4. Flutter UI
-- [ ] 4.1 Añadir botón de reporte de anomalías en la vista activa del Conductor de Bus.
-- [ ] 4.2 Añadir reporte estilo Waze en la vista del Pasajero (con indicador de validación / alertas visibles en ruta).
-- [ ] 4.3 Construir pantalla de Chat IA de transporte en Flutter.
+- [x] 4.1 Añadir botón de reporte de anomalías en la vista activa del Conductor de Bus.
+- [x] 4.2 Añadir reporte estilo Waze en la vista del Pasajero (con indicador de validación / alertas visibles en ruta).
+- [x] 4.3 Construir pantalla de Chat IA de transporte en Flutter.
 
 ## 5. Verificación
 - [x] 5.1 Pruebas unitarias de la regla 5 min / 30 m (caso positivo detenido, caso negativo por movimiento > 30 m y deriva GPS < 30 m).
