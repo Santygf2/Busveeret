@@ -12,6 +12,28 @@ Este directorio contiene los 4 microservicios del MVP de **Busveeret**, estructu
 
 ## Ejecución local rápida (sin instalar PostgreSQL ni Redis)
 
+> Para agentes IA (**Codex** y **Antigravity**), consultar también `backend/AGENTS.md`.
+
+### Linux / macOS (bash)
+
+```bash
+cd backend
+export MODO_MEMORIA=true
+# Módulo 01 (Auth, Empresas Wompi, SuperAdmin) -> http://127.0.0.1:8001/docs
+./.venv/bin/uvicorn servicios.autenticacion_core.main:app --reload --port 8001
+
+# Módulo 02 (Flota Bus, GTFS-RT, WebSockets) -> http://127.0.0.1:8002/docs
+./.venv/bin/uvicorn servicios.flota_bus_gtfs.main:app --reload --port 8002
+
+# Módulo 03 (Viajes Particulares, Mascotas y Cupos Atómicos) -> http://127.0.0.1:8003/docs
+./.venv/bin/uvicorn servicios.viajes_particulares.main:app --reload --port 8003
+
+# Módulo 04 (Reportes Waze 5 min / 30 m y Chat IA) -> http://127.0.0.1:8004/docs
+./.venv/bin/uvicorn servicios.reportes_chat_ia.main:app --reload --port 8004
+```
+
+### Windows (PowerShell)
+
 ```powershell
 cd backend
 $env:MODO_MEMORIA="true"
@@ -39,7 +61,13 @@ Los servicios acceden a las tablas mediante SQL en el esquema privado `busveeret
 
 ## Ejecución de pruebas
 
+```bash
+# Linux / macOS
+cd backend && ./.venv/bin/pytest -v
+```
+
 ```powershell
+# Windows (PowerShell)
 cd backend
 .\.venv\Scripts\pytest.exe -v
 ```

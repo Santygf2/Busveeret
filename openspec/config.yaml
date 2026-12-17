@@ -16,8 +16,14 @@ context: |
 
 rules:
   proposal:
-    - Indicar explícitamente qué queda dentro del alcance del cambio y qué queda fuera (ej. módulo independiente de Mascotas, Paquetes, Red Social y Empleo fuera del MVP; viajar con mascota dentro de Particular sí forma parte del MVP).
+    - Indicar explícitamente qué queda dentro del alcance del cambio y qué queda
+      fuera (ej. módulo independiente de Mascotas, Paquetes, Red Social y Empleo
+      fuera del MVP; viajar con mascota dentro de Particular sí forma parte del
+      MVP).
   design:
-    - Definir los puertos, adaptadores y fronteras del microservicio bajo Arquitectura Hexagonal y el esquema relacional/índices en Supabase (PostgreSQL + PostGIS).
+    - Definir los puertos, adaptadores y fronteras del microservicio bajo
+      Arquitectura Hexagonal y el esquema relacional/índices en Supabase (PostgreSQL + PostGIS).
   tasks:
-    - Dividir las tareas por capa hexagonal (dominio, aplicación, infraestructura/adaptadores, Flutter UI) y añadir tareas de verificación.
+    - Dividir las tareas por capa hexagonal (dominio, aplicación,
+      infraestructura/adaptadores, Flutter UI) y añadir tareas de verificación.
+skillsScope: project
