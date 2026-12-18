@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../modulos/autenticacion/presentacion/pantallas/cascaron_pasajero_busveeret.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_acceso.dart';
@@ -44,8 +45,18 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RutasApp.registroPasajero,
-        pageBuilder: (context, state) => const NoTransitionPage(
-          child: PantallaRegistroPasajero(),
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          transitionDuration: const Duration(milliseconds: 220),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          child: const PantallaRegistroPasajero(),
+          transitionsBuilder: (_, animacion, _, child) => FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animacion,
+              curve: Curves.easeOut,
+            ),
+            child: child,
+          ),
         ),
       ),
       GoRoute(
