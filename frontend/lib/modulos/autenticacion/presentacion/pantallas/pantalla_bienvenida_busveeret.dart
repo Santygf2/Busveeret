@@ -34,14 +34,25 @@ class PantallaBienvenidaBusveeret extends StatefulWidget {
 
 class _PantallaBienvenidaBusveeretState
     extends State<PantallaBienvenidaBusveeret> with TickerProviderStateMixin {
+  static const int _totalFotogramasTransicionPasajero = 48;
+
+  static String _rutaFotogramaTransicionPasajero(int indice) {
+    final seguro = indice.clamp(0, _totalFotogramasTransicionPasajero - 1);
+    final numero = seguro.toString().padLeft(2, '0');
+    return 'assets/imagenes/transicion_pasajero/frame_$numero.webp';
+  }
+
   VideoPlayerController? _controladorVideo;
   Timer? _temporizadorRespaldoVideo;
   bool _videoListo = false;
   bool _contenidoVisible = false;
   bool _mostrandoOpcionesUsuario = false;
+  bool _enTransicionPasajero = false;
+  bool _transicionPrecargada = false;
 
   late final AnimationController _controladorEntrada;
   late final AnimationController _controladorPulso;
+  late final AnimationController _controladorTransicionPasajero;
 
   late final Animation<double> _opacidadMarco;
   late final Animation<double> _opacidadIdentidad;
@@ -174,11 +185,42 @@ class _PantallaBienvenidaBusveeretState
       duration: const Duration(milliseconds: 2800),
     )..repeat(reverse: true);
 
+    _controladorTransicionPasajero = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    )..addStatusListener((estado) {
+        if (estado == AnimationStatus.completed && mounted) {
+          context.go(RutasApp.registroPasajero);
+        }
+      });
+
     if (widget.habilitarVideo) {
       _inicializarVideoUnaVez();
     } else {
       _revelarContenidoBienvenida();
     }
+  }
+
+  /// Precarga en segundo plano los 48 fotogramas WebP de `pasajeros_registro.mp4`
+  /// para que al tocar **Pasajero** la cámara continúe sin pausa ni parpadeo.
+  void _precargarTransicionPasajero() {
+    if (_transicionPrecargada || !mounted) return;
+    _transicionPrecargada = true;
+    for (var i = 0; i < _totalFotogramasTransicionPasajero; i++) {
+      final proveedor = AssetImage(_rutaFotogramaTransicionPasajero(i));
+      unawaited(precacheImage(proveedor, context).catchError((_) {}));
+    }
+  }
+
+  /// Dispara la transición cinematográfica continua ("un solo mundo") desde el
+  /// fotograma final de `Busveeret_intro.mp4` hasta la parada de los pasajeros.
+  void _iniciarTransicionPasajero() {
+    if (_enTransicionPasajero) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _enTransicionPasajero = true;
+    });
+    _controladorTransicionPasajero.forward(from: 0.0);
   }
 
   /// Revela de manera dinámica el título, textos y botones de bienvenida una
@@ -191,6 +233,7 @@ class _PantallaBienvenidaBusveeretState
       _contenidoVisible = true;
     });
     _controladorEntrada.forward(from: 0.0);
+    _precargarTransicionPasajero();
   }
 
   /// Escucha el avance del video y dispara la aparición dinámica justo cuando
@@ -266,6 +309,7 @@ class _PantallaBienvenidaBusveeretState
     _controladorVideo?.dispose();
     _controladorEntrada.dispose();
     _controladorPulso.dispose();
+    _controladorTransicionPasajero.dispose();
     super.dispose();
   }
 
@@ -286,21 +330,45 @@ class _PantallaBienvenidaBusveeretState
               clipBehavior: Clip.hardEdge,
               child: SizedBox(
                 width: _controladorVideo!.value.size.width == 0
-                    ? 1112
+                    ? 1080
                     : _controladorVideo!.value.size.width,
                 height: _controladorVideo!.value.size.height == 0
-                    ? 834
+                    ? 1920
                     : _controladorVideo!.value.size.height,
                 child: VideoPlayer(_controladorVideo!),
               ),
             ),
 
+          // 2b. Transición continua en fotogramas WebP (`pasajeros_registro.mp4`)
+          // que enlaza pixel a pixel con el fotograma final de `Busveeret_intro.mp4`.
+          if (_enTransicionPasajero)
+            AnimatedBuilder(
+              animation: _controladorTransicionPasajero,
+              builder: (_, _) {
+                final indice = (_controladorTransicionPasajero.value *
+                        (_totalFotogramasTransicionPasajero - 1))
+                    .round()
+                    .clamp(0, _totalFotogramasTransicionPasajero - 1);
+                return Image.asset(
+                  _rutaFotogramaTransicionPasajero(indice),
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                );
+              },
+            ),
+
           // 3. Velo neutro únicamente en bordes superior e inferior
-          // (aparece suavemente cuando termina el video para mantener el intro 100 % limpio)
+          // (aparece suavemente cuando termina el video y se disuelve al transicionar)
           IgnorePointer(
             child: AnimatedOpacity(
-              opacity: _contenidoVisible ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 520),
+              opacity:
+                  (_contenidoVisible && !_enTransicionPasajero) ? 1.0 : 0.0,
+              duration: Duration(
+                milliseconds: _enTransicionPasajero ? 220 : 520,
+              ),
               curve: Curves.easeOut,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -320,10 +388,15 @@ class _PantallaBienvenidaBusveeretState
             ),
           ),
 
-          // 4. Marco luminoso + identidad + botones (se revelan dinámicamente al terminar el video)
+          // 4. Marco luminoso + identidad + botones (se revelan dinámicamente al terminar el video
+          // y se disuelven limpiamente cuando inicia la transición continua hacia Pasajero)
           IgnorePointer(
-            ignoring: !_contenidoVisible,
-            child: SafeArea(
+            ignoring: !_contenidoVisible || _enTransicionPasajero,
+            child: AnimatedOpacity(
+              opacity: _enTransicionPasajero ? 0.0 : 1.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              child: SafeArea(
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
@@ -562,10 +635,8 @@ class _PantallaBienvenidaBusveeretState
                                                       () => context.go(
                                                     RutasApp.acceso,
                                                   ),
-                                                  alElegirPasajero: () =>
-                                                      context.go(
-                                                    RutasApp.registroPasajero,
-                                                  ),
+                                                  alElegirPasajero:
+                                                      _iniciarTransicionPasajero,
                                                 )
                                               : Column(
                                                   key: const ValueKey(
@@ -719,6 +790,7 @@ class _PantallaBienvenidaBusveeretState
                   ),
                 ),
               ),
+            ),
             ),
           ),
         ],
