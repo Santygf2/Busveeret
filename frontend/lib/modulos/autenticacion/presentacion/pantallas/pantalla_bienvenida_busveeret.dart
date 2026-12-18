@@ -338,57 +338,62 @@ class _PantallaBienvenidaBusveeretState
                                       ),
 
                                       // Eslogan, separador sutil y subtítulo
-                                      FadeTransition(
-                                        opacity: _opacidadTextos,
-                                        child: SlideTransition(
-                                          position: _desplazamientoTextos,
-                                          child: Column(
-                                            children: [
-                                              const SizedBox(height: 6),
-                                              Text(
-                                                'Ubica. Sigue. Viaja.',
-                                                textAlign: TextAlign.center,
-                                                style: GoogleFonts.barlow(
-                                                  color:
-                                                      const Color(0xFFF1F5F9),
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w500,
-                                                  letterSpacing: 0.25,
+                                      // (se ocultan al mostrar el selector de perfiles para centrarlo en toda la mitad)
+                                      if (!_mostrandoOpcionesUsuario)
+                                        FadeTransition(
+                                          opacity: _opacidadTextos,
+                                          child: SlideTransition(
+                                            position: _desplazamientoTextos,
+                                            child: Column(
+                                              children: [
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  'Ubica. Sigue. Viaja.',
+                                                  textAlign: TextAlign.center,
+                                                  style: GoogleFonts.barlow(
+                                                    color:
+                                                        const Color(0xFFF1F5F9),
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w500,
+                                                    letterSpacing: 0.25,
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(height: 12),
-                                              Container(
-                                                width: 34,
-                                                height: 2.5,
-                                                decoration: BoxDecoration(
-                                                  color:
-                                                      const Color(0xFF59A8FF),
-                                                  borderRadius:
-                                                      BorderRadius.circular(2),
+                                                const SizedBox(height: 12),
+                                                Container(
+                                                  width: 34,
+                                                  height: 2.5,
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        const Color(0xFF59A8FF),
+                                                    borderRadius:
+                                                        BorderRadius.circular(2),
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(height: 12),
-                                              Text(
-                                                'Rutas en vivo. Avisos al instante.\nTodo tu transporte en una sola app.',
-                                                textAlign: TextAlign.center,
-                                                style: GoogleFonts.barlow(
-                                                  color:
-                                                      const Color(0xFFE2E8F0),
-                                                  fontSize: 14,
-                                                  height: 1.45,
-                                                  fontWeight: FontWeight.w400,
+                                                const SizedBox(height: 12),
+                                                Text(
+                                                  'Rutas en vivo. Avisos al instante.\nTodo tu transporte en una sola app.',
+                                                  textAlign: TextAlign.center,
+                                                  style: GoogleFonts.barlow(
+                                                    color:
+                                                        const Color(0xFFE2E8F0),
+                                                    fontSize: 14,
+                                                    height: 1.45,
+                                                    fontWeight: FontWeight.w400,
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
 
                                       const Spacer(),
-                                      const SizedBox(height: 24),
+                                      SizedBox(
+                                        height:
+                                            _mostrandoOpcionesUsuario ? 16 : 24,
+                                      ),
 
-                                      // Zona inferior: 2 apartados (Usuario / Empresa)
-                                      // o panel semitransparente con 3 perfiles sobre el video estático
+                                      // Zona de acciones: 2 apartados abajo (Usuario / Empresa)
+                                      // o panel semitransparente de perfiles centrado en toda la mitad
                                       FadeTransition(
                                         opacity: _opacidadBotones,
                                         child: SlideTransition(
@@ -403,10 +408,10 @@ class _PantallaBienvenidaBusveeretState
                                                 (child, animacion) {
                                               return FadeTransition(
                                                 opacity: animacion,
-                                                child: SlideTransition(
-                                                  position: Tween<Offset>(
-                                                    begin: const Offset(0, 0.08),
-                                                    end: Offset.zero,
+                                                child: ScaleTransition(
+                                                  scale: Tween<double>(
+                                                    begin: 0.96,
+                                                    end: 1.0,
                                                   ).animate(animacion),
                                                   child: child,
                                                 ),
@@ -433,7 +438,7 @@ class _PantallaBienvenidaBusveeretState
                                                     ),
                                                     alElegirPasajero: () =>
                                                         context.go(
-                                                      RutasApp.acceso,
+                                                      RutasApp.registroPasajero,
                                                     ),
                                                   )
                                                 : Column(
@@ -523,16 +528,21 @@ class _PantallaBienvenidaBusveeretState
                                                           ),
                                                         ],
                                                       ),
-                                                      const SizedBox(
-                                                        height: 14,
-                                                      ),
-                                                      const _IndicadoresBienvenida(
-                                                        indiceActivo: 0,
-                                                      ),
                                                     ],
                                                   ),
                                           ),
                                         ),
+                                      ),
+
+                                      if (_mostrandoOpcionesUsuario) ...[
+                                        const SizedBox(height: 16),
+                                        const Spacer(flex: 2),
+                                      ] else
+                                        const SizedBox(height: 14),
+
+                                      _IndicadoresBienvenida(
+                                        indiceActivo:
+                                            _mostrandoOpcionesUsuario ? 1 : 0,
                                       ),
                                     ],
                                   ),
@@ -809,104 +819,98 @@ class _RecuadroOpcionesUsuario extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF071528).withValues(alpha: 0.62),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: const Color(0xFFBCE3FF).withValues(alpha: 0.34),
-                  width: 1.1,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF071528).withValues(alpha: 0.62),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: const Color(0xFFBCE3FF).withValues(alpha: 0.34),
+              width: 1.1,
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      InkWell(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          alVolver();
-                        },
-                        borderRadius: BorderRadius.circular(20),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.arrow_back_rounded,
-                                color: Color(0xFF93C5FD),
-                                size: 18,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Volver',
-                                style: GoogleFonts.barlow(
-                                  color: const Color(0xFF93C5FD),
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                  InkWell(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      alVolver();
+                    },
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '¿Cómo deseas ingresar?',
-                          textAlign: TextAlign.right,
-                          style: GoogleFonts.barlow(
-                            color: const Color(0xFFF1F5F9),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.arrow_back_rounded,
+                            color: Color(0xFF93C5FD),
+                            size: 18,
                           ),
-                        ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Volver',
+                            style: GoogleFonts.barlow(
+                              color: const Color(0xFF93C5FD),
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  _OpcionPerfilTransluscido(
-                    titulo: 'Pasajero',
-                    subtitulo: 'Ubica buses y pide viajes particulares',
-                    icono: Icons.person_outline_rounded,
-                    destacado: true,
-                    alPresionar: alElegirPasajero,
-                  ),
-                  const SizedBox(height: 10),
-                  _OpcionPerfilTransluscido(
-                    titulo: 'Conductor bus',
-                    subtitulo: 'Ingresa con cédula y código de empresa',
-                    icono: Icons.directions_bus_outlined,
-                    alPresionar: alElegirConductorBus,
-                  ),
-                  const SizedBox(height: 10),
-                  _OpcionPerfilTransluscido(
-                    titulo: 'Conductor particular',
-                    subtitulo: 'Comparte trayectos en tu vehículo',
-                    icono: Icons.directions_car_outlined,
-                    alPresionar: alElegirConductorParticular,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '¿Cómo deseas ingresar?',
+                      textAlign: TextAlign.right,
+                      style: GoogleFonts.barlow(
+                        color: const Color(0xFFF1F5F9),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 12),
+              _OpcionPerfilTransluscido(
+                titulo: 'Pasajero',
+                subtitulo: 'Ubica buses y pide viajes particulares',
+                icono: Icons.person_outline_rounded,
+                destacado: true,
+                alPresionar: alElegirPasajero,
+              ),
+              const SizedBox(height: 10),
+              _OpcionPerfilTransluscido(
+                titulo: 'Conductor bus',
+                subtitulo: 'Ingresa con cédula y código de empresa',
+                icono: Icons.directions_bus_outlined,
+                alPresionar: alElegirConductorBus,
+              ),
+              const SizedBox(height: 10),
+              _OpcionPerfilTransluscido(
+                titulo: 'Conductor particular',
+                subtitulo: 'Comparte trayectos en tu vehículo',
+                icono: Icons.directions_car_outlined,
+                alPresionar: alElegirConductorParticular,
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 14),
-        const _IndicadoresBienvenida(indiceActivo: 1),
-      ],
+      ),
     );
   }
 }
@@ -1007,12 +1011,12 @@ class _OpcionPerfilTransluscidoState extends State<_OpcionPerfilTransluscido> {
                         const SizedBox(height: 2),
                         Text(
                           widget.subtitulo,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.barlow(
                             color: const Color(0xFFCBD5E1),
                             fontSize: 12.5,
-                            height: 1.15,
+                            height: 1.2,
                           ),
                         ),
                       ],

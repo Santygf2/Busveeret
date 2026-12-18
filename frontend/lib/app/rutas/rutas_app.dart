@@ -3,6 +3,7 @@ abstract final class RutasApp {
   static const String inicio = '/';
   static const String splash = '/bienvenida';
   static const String acceso = '/acceso';
+  static const String registroPasajero = '/acceso/pasajero';
   static const String accesoConductorBus = '/acceso/conductor-bus';
   static const String accesoEmpresa = '/acceso/empresa';
   static const String registroEmpresa = '/acceso/registro-empresa';
