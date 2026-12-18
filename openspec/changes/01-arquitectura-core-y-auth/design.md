@@ -22,7 +22,7 @@ Busveeret inicia desde cero en backend y Flutter tomando como referencia funcion
 2. **Estructura Hexagonal por microservicio:**
    - `dominio/`: entidades, objetos de valor y puertos (`PuertoRepositorioUsuarios`, `PuertoPasarelaPago`, `PuertoNotificadorOTP`).
    - `aplicacion/`: casos de uso (`RegistrarEmpresa`, `AutenticarConductorBus`, `AprobarConductorParticular`).
-   - `infraestructura/`: adaptadores FastAPI (routers), PostgreSQL/Supabase (`asyncpg` con SQL parametrizado), Redis (caché OTP y revocación), Wompi HTTP/Webhook y cliente OAuth. La configuración usa `DATABASE_URL`, TLS para Supabase y `statement_cache_size=0` cuando se conecta mediante Transaction Pooler.
+   - `infraestructura/`: adaptadores FastAPI (routers), PostgreSQL/Supabase (`asyncpg` con SQL parametrizado), Redis (caché OTP y revocación), Wompi HTTP/Webhook, notificador SMTP y validación de ID tokens OAuth. La configuración usa `DATABASE_URL`, TLS para Supabase y `statement_cache_size=0` cuando se conecta mediante Transaction Pooler.
 3. **Modelo relacional en Supabase (PostgreSQL):** todas las claves primarias y foráneas usan `UUID`; los adaptadores convierten UUID a `str` al construir entidades y respuestas. Las restricciones únicas preservan las garantías actuales.
    - `usuarios`: `id`, `correo`, `hash_contrasena`, `roles_habilitados`, `rol_activo`, `estado_conductor_particular`, `oauth_proveedores`; `correo` único.
    - `empresas`: `id`, `razon_social`, `nit`, `codigo_empresa`, `correo`, `telefono`, `direccion`, `estado_suscripcion`; `nit` y `codigo_empresa` únicos.
@@ -31,6 +31,14 @@ Busveeret inicia desde cero en backend y Flutter tomando como referencia funcion
    - `conductores_bus`: `id`, `empresa_id`, `cedula`, `nombre`, `horarios_turno`, `activo`; restricción única compuesta `(empresa_id, cedula)`, compartida con el servicio de flota.
 4. **Tokens JWT y alternancia de perfil:**
    - El JWT incluye `sub` (`usuario_id`), `roles_habilitados`, `rol_activo` y opcionalmente `empresa_id`. Al alternar entre Pasajero y Conductor Particular, se emite un nuevo par de tokens validando el estado en BD.
+
+5. **Configuración y OTP por entorno:**
+   - Los servicios leen `.env` desde `backend/` con Uvicorn o reciben variables de Compose. El arranque comprueba el esquema PostgreSQL y la conexión a Redis. Producción exige persistencia, JWT propio y transporte SMTP con TLS.
+   - Redis controla la vigencia, el intervalo de reenvío, los intentos y el consumo único del código. El código nuevo se guarda tras la entrega SMTP. Un fallo libera el bloqueo de envío y permite reintentar.
+   - Google y Apple validan la firma con sus llaves públicas y comprueban emisor, audiencia y expiración. La vinculación por correo exige que el proveedor lo haya verificado. Producción rechaza `OAUTH_MODO_PRUEBAS=true`.
+6. **Confirmación de pagos Wompi:**
+   - El precio y la vigencia se configuran por entorno. La URL de eventos recibe el webhook firmado. La URL de redirección devuelve al usuario a la app.
+   - Con Wompi habilitado en producción, tras validar la firma del evento se consulta la transacción contra el API de ese mismo ambiente y se comprueban referencia, moneda y monto. El procesamiento en PostgreSQL es transaccional. Un evento posterior o duplicado no extiende la vigencia de una suscripción ya aprobada.
 
 ## Risks / Trade-offs
 

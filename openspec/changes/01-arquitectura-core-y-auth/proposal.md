@@ -2,11 +2,11 @@
 
 ## Why
 
-Busveeret necesita una base modular de microservicios con Arquitectura Hexagonal en FastAPI, MongoDB y Redis que soporte múltiples roles (Pasajero, Conductor Particular, Conductor de Bus, Administrador de Empresa y SuperAdmin) dentro de una única aplicación Flutter, asegurando aislamiento de dominio, monetización B2B con Wompi en Colombia y control de aprobaciones antes de habilitar los módulos operativos de transporte.
+Busveeret necesita una base modular de microservicios con Arquitectura Hexagonal en FastAPI, Supabase (PostgreSQL + PostGIS) y Redis que soporte múltiples roles (Pasajero, Conductor Particular, Conductor de Bus, Administrador de Empresa y SuperAdmin) dentro de una única aplicación Flutter, asegurando aislamiento de dominio, monetización B2B con Wompi en Colombia y control de aprobaciones antes de habilitar los módulos operativos de transporte.
 
 ## What Changes
 
-- Definir la estructura base de microservicios hexagonales en FastAPI (puertos, adaptadores, entidades en español) conectados a MongoDB y Redis Pub/Sub.
+- Definir la estructura base de microservicios hexagonales en FastAPI (puertos, adaptadores, entidades en español) conectados a Supabase (PostgreSQL + PostGIS) y Redis Pub/Sub.
 - Implementar autenticación multi-rol:
   - Pasajero y Conductor Particular: correo + contraseña, OTP y OAuth (Google/Apple), con alternancia de perfil/dashboard dentro de la misma cuenta.
   - Empresa de Bus: correo corporativo + contraseña, OTP y OAuth, junto con datos empresariales (NIT, razón social, teléfono, dirección, código único de empresa).
@@ -31,4 +31,4 @@ Busveeret necesita una base modular de microservicios con Arquitectura Hexagonal
 ## Impact
 
 - Define los contratos base de identidad (`usuario_id`, `empresa_id`, `rol_activo`), middlewares JWT y puertos hexagonales compartidos por los módulos Bus, Particular y Reportes/IA.
-- Establece las colecciones iniciales en MongoDB (`usuarios`, `empresas`, `suscripciones_wompi`, `solicitudes_aprobacion`).
+- Establece las tablas iniciales en Supabase (PostgreSQL + PostGIS) (`usuarios`, `empresas`, `suscripciones_wompi`, `solicitudes_aprobacion`).

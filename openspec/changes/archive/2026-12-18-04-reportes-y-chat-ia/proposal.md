@@ -25,5 +25,5 @@ Los pasajeros y conductores necesitan enterarse en tiempo real de choques, tranc
 
 ## Impact
 
-- Integra historial reciente de posiciones GPS en Redis/MongoDB para evaluar la regla de permanencia (5 min / 30 m).
-- Define puerto `PuertoAsistenteIA` para desacoplar el adaptador de Gemini del resto del sistema y facilitar el cambio futuro a Ollama/vLLM sin costo por token.
+- Integra historial reciente de posiciones GPS en Redis para evaluar la regla de permanencia (5 min / 30 m).
+- Define puerto `PuertoAsistenteIA` para desacoplar el adaptador de Gemini del resto del sistema y permitir configurar Ollama como alternativa autohospedada.

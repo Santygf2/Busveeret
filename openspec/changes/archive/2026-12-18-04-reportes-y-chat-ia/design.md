@@ -25,7 +25,7 @@ Este cambio añade inteligencia operativa al ecosistema Busveeret: reportes conf
 2. **Puerto Hexagonal para el Asistente de IA:**
    - `PuertoAsistenteIA`: método `responder_consulta(mensaje, ubicacion_usuario, contexto_rutas_gtfs) -> RespuestaAsistente`.
    - **Guardrail en dos capas:** clasificación/prompt de sistema estricto en el dominio + validación de contexto GTFS/paradas reales obtenidas de Supabase (PostgreSQL + PostGIS) para evitar alucinaciones de rutas inexistentes.
-   - **Adaptadores:** `AdaptadorGemini` (inicial, reutilizando lógica de `aplicaciones/`) y futuro `AdaptadorOllama` (Qwen/Llama self-hosted).
+   - **Adaptadores:** `AdaptadorGemini` (inicial, reutilizando lógica de `aplicaciones/`) y `AdaptadorOllamaOpenSource`, seleccionables por `IA_PROVEEDOR`. Si Gemini no tiene clave o falla, el adaptador responde con el contexto local de rutas. Una respuesta de respaldo no confirma acceso al proveedor externo.
 3. **Persistencia relacional en Supabase (PostgreSQL + PostGIS):**
    - `reportes_incidentes`: `id UUID`, `ruta_id UUID`, `viaje_bus_id UUID`, `usuario_id UUID`, tipo, estado, fechas de creación/validación y `ubicacion geography(Point, 4326)`, con FK e índices para ruta/estado/fecha y GIST para ubicación.
    - El repositorio consulta `rutas_bus` del módulo de flota para construir contexto real de rutas y paradas; no duplica esas tablas. La búsqueda espacial usa PostGIS.

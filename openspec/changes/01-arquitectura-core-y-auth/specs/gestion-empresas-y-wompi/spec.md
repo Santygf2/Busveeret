@@ -17,9 +17,13 @@ The system SHALL registrar empresas de bus con razón social, NIT, correo corpor
 The system SHALL integrar la pasarela Wompi (Colombia, COP) para que las empresas paguen la suscripción de uso de la plataforma y reciban confirmación vía webhook firmado.
 
 #### Scenario: Activación automática tras pago aprobado en Wompi
-- **WHEN** Wompi envía un webhook de transacción `APPROVED` con firma HMAC válida asociado a una referencia de suscripción
-- **THEN** el sistema actualiza la suscripción a `activa`, registra la fecha de vigencia y habilita el dashboard de la empresa
+- **WHEN** Wompi envía un webhook de transacción `APPROVED` con firma SHA-256 válida y la consulta al proveedor confirma la referencia, el monto, la moneda COP y el estado aprobado
+- **THEN** el sistema actualiza la suscripción a `aprobada`, registra la fecha de vigencia y habilita el dashboard de la empresa
 
-#### Scenario: Pago rechazado o firma inválida
-- **WHEN** el webhook reporta estado `DECLINED` o la firma criptográfica no coincide
-- **THEN** el sistema mantiene la empresa en `pendiente_pago` y registra el intento en auditoría
+#### Scenario: Pago rechazado o datos inválidos
+- **WHEN** Wompi confirma el estado `DECLINED`, la firma no coincide o el monto o la moneda difieren del checkout
+- **THEN** el sistema no activa la suscripción por ese evento
+
+#### Scenario: Reenvío de un evento sobre un pago ya aprobado
+- **WHEN** llega otro evento válido para una referencia que ya fue aprobada
+- **THEN** el sistema conserva la vigencia registrada sin activarla ni extenderla nuevamente

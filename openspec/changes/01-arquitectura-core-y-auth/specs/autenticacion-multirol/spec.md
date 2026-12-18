@@ -10,8 +10,16 @@ The system SHALL permitir el registro e inicio de sesión de cuentas de usuario 
 - **THEN** el sistema crea el usuario con perfil base `pasajero` y retorna tokens JWT de acceso y refresco
 
 #### Scenario: Inicio de sesión con OAuth
-- **WHEN** un usuario se autentica con un token válido de Google o Apple
+- **WHEN** un usuario se autentica con un ID token de Google o Apple cuya firma, emisor, audiencia y expiración son válidos y cuyo correo fue verificado por el proveedor
 - **THEN** el sistema crea o vincula la cuenta y retorna la sesión activa
+
+#### Scenario: Fallo de entrega del código OTP
+- **WHEN** el transporte SMTP configurado falla al enviar un código
+- **THEN** el sistema informa el fallo, no habilita el código nuevo y permite reintentar
+
+#### Scenario: Protección del código OTP
+- **WHEN** se solicita o verifica un código OTP
+- **THEN** el sistema aplica el intervalo de reenvío, los intentos máximos y la vigencia configurados, y un código válido se puede consumir una sola vez
 
 ### Requirement: Alternancia entre perfil Pasajero y Conductor Particular
 The system SHALL permitir que una misma cuenta alterne entre el dashboard de Pasajero y el de Conductor Particular sin cerrar sesión, validando la aprobación para operar como conductor.
