@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../../app/rutas/rutas_app.dart';
+import '../../../../nucleo/widgets/logo_animado_busveeret.dart';
 
 /// Pantalla de bienvenida / inicio por primera vez de BusVeeret.
 ///
@@ -387,40 +388,30 @@ class _PantallaBienvenidaBusveeretState
                                                         _controladorPulso.value,
                                                       );
                                                       return Container(
-                                                        height: 76,
+                                                        height: 92,
                                                         decoration:
                                                             BoxDecoration(
                                                           boxShadow: [
                                                             BoxShadow(
                                                               color: const Color(
-                                                                0xFF4BA3FF,
+                                                                0xFF28D6C8,
                                                               ).withValues(
                                                                 alpha: 0.14 +
                                                                     0.10 *
                                                                         pulso,
                                                               ),
-                                                              blurRadius: 24,
-                                                              spreadRadius: -4,
+                                                              blurRadius: 26,
+                                                              spreadRadius: -6,
                                                             ),
                                                           ],
                                                         ),
                                                         child: child,
                                                       );
                                                     },
-                                                    child: Image.asset(
-                                                      'assets/imagenes/veeret_watermark_logo.png',
-                                                      height: 76,
-                                                      fit: BoxFit.contain,
-                                                      filterQuality:
-                                                          FilterQuality.high,
-                                                      errorBuilder: (_, _, _) =>
-                                                          const Icon(
-                                                        Icons
-                                                            .directions_bus_rounded,
-                                                        size: 46,
-                                                        color:
-                                                            Color(0xFF4BA3FF),
-                                                      ),
+                                                    child:
+                                                        const LogoAnimadoBusveeret(
+                                                      tamano: 92,
+                                                      animado: true,
                                                     ),
                                                   ),
                                                   const SizedBox(height: 8),
