@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../modulos/autenticacion/presentacion/pantallas/cascaron_pasajero_busveeret.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_acceso.dart';
+import '../../modulos/autenticacion/presentacion/pantallas/pantalla_acceso_conductor_bus.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_bienvenida_busveeret.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_certificados_particular.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_panel_usuario.dart';
@@ -61,8 +62,18 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RutasApp.accesoConductorBus,
-        builder: (context, state) => const PantallaAcceso(
-          perfilInicial: PerfilAcceso.conductorBus,
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          transitionDuration: const Duration(milliseconds: 220),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          child: const PantallaAccesoConductorBus(),
+          transitionsBuilder: (_, animacion, _, child) => FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animacion,
+              curve: Curves.easeOut,
+            ),
+            child: child,
+          ),
         ),
       ),
       GoRoute(

@@ -90,4 +90,43 @@ void main() {
     expect(find.text('Empresa'), findsOneWidget);
     expect(find.text('Conductor bus'), findsOneWidget);
   });
+
+  testWidgets(
+      'transiciona continuamente hacia la cabina de Conductor bus y valida acceso',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          proveedorRepositorioAutenticacion.overrideWithValue(
+            RepositorioAutenticacionSimulado(retardoSimulado: Duration.zero),
+          ),
+        ],
+        child: const AplicacionBusveeret(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 8100));
+    await tester.pump(const Duration(milliseconds: 1400));
+
+    await tester.ensureVisible(find.text('Usuario'));
+    await tester.tap(find.text('Usuario'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.ensureVisible(find.text('Conductor bus'));
+    await tester.tap(find.text('Conductor bus'));
+    await tester.pump(const Duration(milliseconds: 2900));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Acceso a cabina'), findsOneWidget);
+    expect(find.text('Ingresar a cabina'), findsOneWidget);
+
+    final campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(0), '1020304050');
+    await tester.enterText(campos.at(1), 'BUS-A1B2C3');
+
+    await tester.ensureVisible(find.text('Ingresar a cabina'));
+    await tester.tap(find.text('Ingresar a cabina'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cabina de turno'), findsOneWidget);
+  });
 }
