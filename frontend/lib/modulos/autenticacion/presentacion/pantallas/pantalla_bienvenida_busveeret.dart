@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
@@ -7,18 +8,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../../app/rutas/rutas_app.dart';
+import '../../../../nucleo/widgets/logo_animado_busveeret.dart';
 
 /// Pantalla de bienvenida / inicio por primera vez de BusVeeret.
 ///
-/// Reproduce el video una sola vez al entrar o recargar (sin bucle), mantiene
-/// el centro del video 100 % nítido sin velo azulado, dibuja el marco luminoso
-/// únicamente por el contorno (`CustomPaint` stroke) y presenta los 3 apartados
-/// (**Usuario**, **Conductor**, **Empresa**) con efecto ripple + escala al clic.
+/// Reproduce el video `Busveeret_intro.mp4` una sola vez a pantalla completa
+/// al entrar o recargar. Solo cuando el video termina de reproducirse (quedando
+/// en su fotograma final), revela de manera dinámica y escalonada el marco
+/// luminoso, el logo oficial, el nombre **BusVeeret**, los textos y las
+/// opciones (**Usuario** y **Empresa**) en su posición final.
 class PantallaBienvenidaBusveeret extends StatefulWidget {
   const PantallaBienvenidaBusveeret({
     super.key,
     this.habilitarVideo = true,
-    this.rutaVideo = 'assets/video/intro_busveeret.mp4',
+    this.rutaVideo = 'assets/video/Busveeret_intro.mp4',
   });
 
   final bool habilitarVideo;
@@ -29,27 +32,66 @@ class PantallaBienvenidaBusveeret extends StatefulWidget {
       _PantallaBienvenidaBusveeretState();
 }
 
+enum _TipoTransicionBienvenida {
+  ninguna,
+  pasajero,
+  conductorBus,
+}
+
 class _PantallaBienvenidaBusveeretState
     extends State<PantallaBienvenidaBusveeret> with TickerProviderStateMixin {
-  static const List<String> _rutasVideoRespaldo = [
-    'assets/video/Busveeret_intro.mp4',
-    'assets/video/bus_intro.mp4',
-  ];
+  static const int _totalFotogramasTransicion = 48;
+
+  static String _carpetaTransicion(_TipoTransicionBienvenida tipo) {
+    switch (tipo) {
+      case _TipoTransicionBienvenida.pasajero:
+        return 'assets/imagenes/transicion_pasajero';
+      case _TipoTransicionBienvenida.conductorBus:
+        return 'assets/imagenes/transicion_conductor_bus';
+      case _TipoTransicionBienvenida.ninguna:
+        return 'assets/imagenes/transicion_pasajero';
+    }
+  }
+
+  static String _rutaFotogramaTransicion(
+    _TipoTransicionBienvenida tipo,
+    int indice,
+  ) {
+    final seguro = indice.clamp(0, _totalFotogramasTransicion - 1);
+    final numero = seguro.toString().padLeft(2, '0');
+    return '${_carpetaTransicion(tipo)}/frame_$numero.webp';
+  }
 
   VideoPlayerController? _controladorVideo;
+  Timer? _temporizadorRespaldoVideo;
   bool _videoListo = false;
+  bool _contenidoVisible = false;
   bool _mostrandoOpcionesUsuario = false;
+  _TipoTransicionBienvenida _transicionActiva =
+      _TipoTransicionBienvenida.ninguna;
+  bool _transicionesPrecargadas = false;
 
   late final AnimationController _controladorEntrada;
   late final AnimationController _controladorPulso;
+  late final AnimationController _controladorTransicion;
+
+  bool get _enTransicion =>
+      _transicionActiva != _TipoTransicionBienvenida.ninguna;
 
   late final Animation<double> _opacidadMarco;
   late final Animation<double> _opacidadIdentidad;
   late final Animation<Offset> _desplazamientoIdentidad;
+  late final Animation<double> _escalaIdentidad;
   late final Animation<double> _opacidadTextos;
   late final Animation<Offset> _desplazamientoTextos;
-  late final Animation<double> _opacidadBotones;
-  late final Animation<Offset> _desplazamientoBotones;
+  late final Animation<double> _opacidadBotonUsuario;
+  late final Animation<Offset> _desplazamientoBotonUsuario;
+  late final Animation<double> _escalaBotonUsuario;
+  late final Animation<double> _opacidadBotonEmpresa;
+  late final Animation<Offset> _desplazamientoBotonEmpresa;
+  late final Animation<double> _escalaBotonEmpresa;
+  late final Animation<double> _opacidadPie;
+  late final Animation<Offset> _desplazamientoPie;
 
   @override
   void initState() {
@@ -57,52 +99,108 @@ class _PantallaBienvenidaBusveeretState
 
     _controladorEntrada = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 1250),
     );
 
     _opacidadMarco = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: const Interval(0.0, 0.34, curve: Curves.easeOut),
+      curve: const Interval(0.0, 0.32, curve: Curves.easeOut),
     );
+
     _opacidadIdentidad = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: const Interval(0.18, 0.54, curve: Curves.easeOut),
+      curve: const Interval(0.10, 0.48, curve: Curves.easeOut),
     );
     _desplazamientoIdentidad = Tween<Offset>(
-      begin: const Offset(0, 0.08),
+      begin: const Offset(0, 0.14),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _controladorEntrada,
-        curve: const Interval(0.18, 0.54, curve: Curves.easeOutCubic),
+        curve: const Interval(0.10, 0.50, curve: Curves.easeOutCubic),
+      ),
+    );
+    _escalaIdentidad = Tween<double>(
+      begin: 0.90,
+      end: 1.0,
+    ).animate(
+      CurvedAnimation(
+        parent: _controladorEntrada,
+        curve: const Interval(0.10, 0.52, curve: Curves.easeOutBack),
       ),
     );
 
     _opacidadTextos = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: const Interval(0.36, 0.70, curve: Curves.easeOut),
+      curve: const Interval(0.28, 0.64, curve: Curves.easeOut),
     );
     _desplazamientoTextos = Tween<Offset>(
-      begin: const Offset(0, 0.10),
+      begin: const Offset(0, 0.14),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _controladorEntrada,
-        curve: const Interval(0.36, 0.70, curve: Curves.easeOutCubic),
+        curve: const Interval(0.28, 0.66, curve: Curves.easeOutCubic),
       ),
     );
 
-    _opacidadBotones = CurvedAnimation(
+    _opacidadBotonUsuario = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: const Interval(0.54, 1.0, curve: Curves.easeOut),
+      curve: const Interval(0.44, 0.80, curve: Curves.easeOut),
     );
-    _desplazamientoBotones = Tween<Offset>(
-      begin: const Offset(0, 0.16),
+    _desplazamientoBotonUsuario = Tween<Offset>(
+      begin: const Offset(0, 0.28),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _controladorEntrada,
-        curve: const Interval(0.54, 1.0, curve: Curves.easeOutCubic),
+        curve: const Interval(0.44, 0.82, curve: Curves.easeOutCubic),
+      ),
+    );
+    _escalaBotonUsuario = Tween<double>(
+      begin: 0.94,
+      end: 1.0,
+    ).animate(
+      CurvedAnimation(
+        parent: _controladorEntrada,
+        curve: const Interval(0.44, 0.84, curve: Curves.easeOutBack),
+      ),
+    );
+
+    _opacidadBotonEmpresa = CurvedAnimation(
+      parent: _controladorEntrada,
+      curve: const Interval(0.56, 0.90, curve: Curves.easeOut),
+    );
+    _desplazamientoBotonEmpresa = Tween<Offset>(
+      begin: const Offset(0, 0.28),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controladorEntrada,
+        curve: const Interval(0.56, 0.92, curve: Curves.easeOutCubic),
+      ),
+    );
+    _escalaBotonEmpresa = Tween<double>(
+      begin: 0.94,
+      end: 1.0,
+    ).animate(
+      CurvedAnimation(
+        parent: _controladorEntrada,
+        curve: const Interval(0.56, 0.94, curve: Curves.easeOutBack),
+      ),
+    );
+
+    _opacidadPie = CurvedAnimation(
+      parent: _controladorEntrada,
+      curve: const Interval(0.68, 1.0, curve: Curves.easeOut),
+    );
+    _desplazamientoPie = Tween<Offset>(
+      begin: const Offset(0, 0.20),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controladorEntrada,
+        curve: const Interval(0.68, 1.0, curve: Curves.easeOutCubic),
       ),
     );
 
@@ -111,49 +209,144 @@ class _PantallaBienvenidaBusveeretState
       duration: const Duration(milliseconds: 2800),
     )..repeat(reverse: true);
 
-    _controladorEntrada.forward();
+    _controladorTransicion = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    )..addStatusListener((estado) {
+        if (estado == AnimationStatus.completed && mounted) {
+          switch (_transicionActiva) {
+            case _TipoTransicionBienvenida.pasajero:
+              context.go(RutasApp.registroPasajero);
+            case _TipoTransicionBienvenida.conductorBus:
+              context.go(RutasApp.accesoConductorBus);
+            case _TipoTransicionBienvenida.ninguna:
+              break;
+          }
+        }
+      });
 
     if (widget.habilitarVideo) {
       _inicializarVideoUnaVez();
+    } else {
+      _revelarContenidoBienvenida();
     }
   }
 
-  /// Reproduce el video de entrada **una sola vez** (sin bucle), quedando
-  /// nítido en su fotograma final al terminar.
-  Future<void> _inicializarVideoUnaVez() async {
-    final candidatos = <String>[
-      widget.rutaVideo,
-      ..._rutasVideoRespaldo.where((ruta) => ruta != widget.rutaVideo),
-    ];
-
-    for (final ruta in candidatos) {
-      VideoPlayerController? candidato;
-      try {
-        candidato = VideoPlayerController.asset(ruta);
-        await candidato.initialize();
-        if (!mounted) {
-          await candidato.dispose();
-          return;
-        }
-        await candidato.setLooping(false);
-        await candidato.setVolume(0);
-        await candidato.play();
-        setState(() {
-          _controladorVideo = candidato;
-          _videoListo = true;
-        });
-        return;
-      } catch (_) {
-        await candidato?.dispose();
+  /// Precarga en segundo plano los fotogramas WebP de las transiciones
+  /// (`pasajeros_registro.mp4` y `conductor_bus_registro.mp4`) para que la
+  /// cámara continúe sin pausa ni parpadeo al elegir el perfil.
+  void _precargarTransiciones() {
+    if (_transicionesPrecargadas || !mounted) return;
+    _transicionesPrecargadas = true;
+    for (final tipo in const [
+      _TipoTransicionBienvenida.pasajero,
+      _TipoTransicionBienvenida.conductorBus,
+    ]) {
+      for (var i = 0; i < _totalFotogramasTransicion; i++) {
+        final proveedor = AssetImage(_rutaFotogramaTransicion(tipo, i));
+        unawaited(precacheImage(proveedor, context).catchError((_) {}));
       }
     }
   }
 
+  /// Dispara la transición cinematográfica continua ("un solo mundo") desde el
+  /// fotograma final de `Busveeret_intro.mp4` hacia la escena del perfil elegido.
+  void _iniciarTransicion(_TipoTransicionBienvenida tipo) {
+    if (_enTransicion || tipo == _TipoTransicionBienvenida.ninguna) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _transicionActiva = tipo;
+    });
+    _controladorTransicion.forward(from: 0.0);
+  }
+
+  /// Revela de manera dinámica el título, textos y botones de bienvenida una
+  /// vez finalizada la reproducción del video (o de inmediato si no hay video).
+  void _revelarContenidoBienvenida() {
+    if (!mounted || _contenidoVisible) return;
+    _temporizadorRespaldoVideo?.cancel();
+    _controladorVideo?.removeListener(_alActualizarVideo);
+    setState(() {
+      _contenidoVisible = true;
+    });
+    _controladorEntrada.forward(from: 0.0);
+    _precargarTransiciones();
+  }
+
+  /// Escucha el avance del video y dispara la aparición dinámica justo cuando
+  /// concluye la reproducción.
+  void _alActualizarVideo() {
+    final controlador = _controladorVideo;
+    if (controlador == null || _contenidoVisible) return;
+
+    final valor = controlador.value;
+    if (!valor.isInitialized) return;
+
+    final duracion = valor.duration;
+    if (duracion <= Duration.zero) return;
+
+    final casiAlFinal =
+        valor.position >= duracion - const Duration(milliseconds: 140);
+    final detenidoAlFinal = !valor.isPlaying &&
+        valor.position > Duration.zero &&
+        valor.position >= duracion - const Duration(milliseconds: 300);
+
+    if (valor.isCompleted || casiAlFinal || detenidoAlFinal) {
+      _revelarContenidoBienvenida();
+    }
+  }
+
+  /// Reproduce únicamente el video configurado (`assets/video/Busveeret_intro.mp4`)
+  /// **una sola vez** (sin bucle), quedando nítido en su fotograma final al
+  /// terminar para revelar la bienvenida.
+  Future<void> _inicializarVideoUnaVez() async {
+    VideoPlayerController? candidato;
+    try {
+      candidato = VideoPlayerController.asset(widget.rutaVideo);
+      await candidato.initialize().timeout(const Duration(seconds: 8));
+      if (!mounted) {
+        unawaited(candidato.dispose().catchError((_) {}));
+        return;
+      }
+      await candidato.setLooping(false);
+      await candidato.setVolume(0);
+      candidato.addListener(_alActualizarVideo);
+      setState(() {
+        _controladorVideo = candidato;
+        _videoListo = true;
+      });
+      await candidato.play();
+
+      final duracion = candidato.value.duration;
+      if (duracion > Duration.zero) {
+        _temporizadorRespaldoVideo?.cancel();
+        _temporizadorRespaldoVideo = Timer(
+          duracion + const Duration(milliseconds: 350),
+          _revelarContenidoBienvenida,
+        );
+      } else {
+        _revelarContenidoBienvenida();
+      }
+      return;
+    } catch (_) {
+      if (candidato != null) {
+        unawaited(candidato.dispose().catchError((_) {}));
+      }
+    }
+
+    // Si el video no pudo inicializarse (por ejemplo en pruebas), muestra el
+    // contenido inmediatamente sobre el fondo bokeh sin recurrir a otro video.
+    _revelarContenidoBienvenida();
+  }
+
   @override
   void dispose() {
+    _temporizadorRespaldoVideo?.cancel();
+    _controladorVideo?.removeListener(_alActualizarVideo);
     _controladorVideo?.dispose();
     _controladorEntrada.dispose();
     _controladorPulso.dispose();
+    _controladorTransicion.dispose();
     super.dispose();
   }
 
@@ -174,388 +367,470 @@ class _PantallaBienvenidaBusveeretState
               clipBehavior: Clip.hardEdge,
               child: SizedBox(
                 width: _controladorVideo!.value.size.width == 0
-                    ? 1112
+                    ? 1080
                     : _controladorVideo!.value.size.width,
                 height: _controladorVideo!.value.size.height == 0
-                    ? 834
+                    ? 1920
                     : _controladorVideo!.value.size.height,
                 child: VideoPlayer(_controladorVideo!),
               ),
             ),
 
-          // 3. Velo neutro únicamente en bordes superior e inferior (centro 100 % limpio y nítido)
+          // 2b. Transición continua en fotogramas WebP que enlaza pixel a pixel
+          // con el fotograma final de `Busveeret_intro.mp4` según el perfil.
+          if (_enTransicion)
+            AnimatedBuilder(
+              animation: _controladorTransicion,
+              builder: (_, _) {
+                final indice = (_controladorTransicion.value *
+                        (_totalFotogramasTransicion - 1))
+                    .round()
+                    .clamp(0, _totalFotogramasTransicion - 1);
+                return Image.asset(
+                  _rutaFotogramaTransicion(_transicionActiva, indice),
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  gaplessPlayback: true,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                );
+              },
+            ),
+
+          // 3. Velo neutro únicamente en bordes superior e inferior
+          // (aparece suavemente cuando termina el video y se disuelve al transicionar)
           IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.24, 0.66, 1.0],
-                  colors: [
-                    Colors.black.withValues(alpha: 0.58),
-                    Colors.transparent,
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.72),
-                  ],
+            child: AnimatedOpacity(
+              opacity: (_contenidoVisible && !_enTransicion) ? 1.0 : 0.0,
+              duration: Duration(
+                milliseconds: _enTransicion ? 220 : 520,
+              ),
+              curve: Curves.easeOut,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.24, 0.66, 1.0],
+                    colors: [
+                      Colors.black.withValues(alpha: 0.58),
+                      Colors.transparent,
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.72),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
 
-          // 4. Marco luminoso dibujado SOLO en el borde (sin teñir de azul el interior)
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
-                  ),
-                  child: FadeTransition(
-                    opacity: _opacidadMarco,
-                    child: AnimatedBuilder(
-                      animation: _controladorPulso,
-                      builder: (context, child) {
-                        final pulso = Curves.easeInOut
-                            .transform(_controladorPulso.value);
-                        return CustomPaint(
-                          foregroundPainter: _PintorMarcoLuminoso(
-                            radio: 30,
-                            intensidadPulso: pulso,
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(30),
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: constraints.maxHeight,
-                              ),
-                              child: IntrinsicHeight(
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    22,
-                                    28,
-                                    22,
-                                    22,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      // Identidad superior (silueta + título)
-                                      FadeTransition(
-                                        opacity: _opacidadIdentidad,
-                                        child: SlideTransition(
-                                          position: _desplazamientoIdentidad,
-                                          child: Column(
-                                            children: [
-                                              AnimatedBuilder(
-                                                animation: _controladorPulso,
-                                                builder: (_, child) {
-                                                  final pulso = Curves.easeInOut
-                                                      .transform(
-                                                    _controladorPulso.value,
-                                                  );
-                                                  return Container(
-                                                    height: 76,
-                                                    decoration: BoxDecoration(
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                          color: const Color(
-                                                            0xFF4BA3FF,
-                                                          ).withValues(
-                                                            alpha:
-                                                                0.14 + 0.10 * pulso,
+          // 4. Marco luminoso + identidad + botones (se revelan dinámicamente al terminar el video
+          // y se disuelven limpiamente cuando inicia la transición continua)
+          IgnorePointer(
+            ignoring: !_contenidoVisible || _enTransicion,
+            child: AnimatedOpacity(
+              opacity: _enTransicion ? 0.0 : 1.0,
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 14,
+                    ),
+                    child: FadeTransition(
+                      opacity: _opacidadMarco,
+                      child: AnimatedBuilder(
+                        animation: _controladorPulso,
+                        builder: (context, child) {
+                          final pulso = Curves.easeInOut
+                              .transform(_controladorPulso.value);
+                          return CustomPaint(
+                            foregroundPainter: _PintorMarcoLuminoso(
+                              radio: 30,
+                              intensidadPulso: pulso,
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(30),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            return SingleChildScrollView(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: constraints.maxHeight,
+                                ),
+                                child: IntrinsicHeight(
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      22,
+                                      28,
+                                      22,
+                                      22,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        // Identidad superior (logo oficial + título BusVeeret)
+                                        FadeTransition(
+                                          opacity: _opacidadIdentidad,
+                                          child: SlideTransition(
+                                            position: _desplazamientoIdentidad,
+                                            child: ScaleTransition(
+                                              scale: _escalaIdentidad,
+                                              child: Column(
+                                                children: [
+                                                  AnimatedBuilder(
+                                                    animation:
+                                                        _controladorPulso,
+                                                    builder: (_, child) {
+                                                      final pulso = Curves
+                                                          .easeInOut
+                                                          .transform(
+                                                        _controladorPulso.value,
+                                                      );
+                                                      return Container(
+                                                        height: 92,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          boxShadow: [
+                                                            BoxShadow(
+                                                              color: const Color(
+                                                                0xFF28D6C8,
+                                                              ).withValues(
+                                                                alpha: 0.14 +
+                                                                    0.10 *
+                                                                        pulso,
+                                                              ),
+                                                              blurRadius: 26,
+                                                              spreadRadius: -6,
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        child: child,
+                                                      );
+                                                    },
+                                                    child:
+                                                        const LogoAnimadoBusveeret(
+                                                      tamano: 92,
+                                                      animado: true,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  Text.rich(
+                                                    TextSpan(
+                                                      children: [
+                                                        TextSpan(
+                                                          text: 'Bus',
+                                                          style: GoogleFonts
+                                                              .barlow(
+                                                            color: const Color(
+                                                              0xFFFFFFFF,
+                                                            ),
+                                                            fontSize: 38,
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                            fontStyle:
+                                                                FontStyle
+                                                                    .italic,
+                                                            letterSpacing: -0.5,
                                                           ),
-                                                          blurRadius: 24,
-                                                          spreadRadius: -4,
+                                                        ),
+                                                        TextSpan(
+                                                          text: 'Veeret',
+                                                          style: GoogleFonts
+                                                              .barlow(
+                                                            color: const Color(
+                                                              0xFF4BA3FF,
+                                                            ),
+                                                            fontSize: 38,
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                            fontStyle:
+                                                                FontStyle
+                                                                    .italic,
+                                                            letterSpacing: -0.5,
+                                                          ),
                                                         ),
                                                       ],
                                                     ),
-                                                    child: child,
-                                                  );
-                                                },
-                                                child: Image.asset(
-                                                  'assets/imagenes/veeret_watermark_logo.png',
-                                                  height: 76,
-                                                  fit: BoxFit.contain,
-                                                  filterQuality:
-                                                      FilterQuality.high,
-                                                  errorBuilder: (_, _, _) =>
-                                                      const Icon(
-                                                    Icons.directions_bus_rounded,
-                                                    size: 46,
-                                                    color: Color(0xFF4BA3FF),
+                                                    textAlign: TextAlign.center,
                                                   ),
-                                                ),
+                                                ],
                                               ),
-                                              const SizedBox(height: 8),
-                                              Text.rich(
-                                                TextSpan(
-                                                  children: [
-                                                    TextSpan(
-                                                      text: 'Bus',
-                                                      style: GoogleFonts.barlow(
-                                                        color: const Color(
-                                                          0xFFFFFFFF,
-                                                        ),
-                                                        fontSize: 38,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        fontStyle:
-                                                            FontStyle.italic,
-                                                        letterSpacing: -0.5,
+                                            ),
+                                          ),
+                                        ),
+
+                                        // Eslogan, separador sutil y subtítulo
+                                        // (se ocultan al mostrar el selector de perfiles para centrarlo en toda la mitad)
+                                        if (!_mostrandoOpcionesUsuario)
+                                          FadeTransition(
+                                            opacity: _opacidadTextos,
+                                            child: SlideTransition(
+                                              position: _desplazamientoTextos,
+                                              child: Column(
+                                                children: [
+                                                  const SizedBox(height: 6),
+                                                  Text(
+                                                    'Ubica. Sigue. Viaja.',
+                                                    textAlign: TextAlign.center,
+                                                    style: GoogleFonts.barlow(
+                                                      color: const Color(
+                                                        0xFFF1F5F9,
+                                                      ),
+                                                      fontSize: 16,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      letterSpacing: 0.25,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 12),
+                                                  Container(
+                                                    width: 34,
+                                                    height: 2.5,
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(
+                                                        0xFF59A8FF,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                        2,
                                                       ),
                                                     ),
-                                                    TextSpan(
-                                                      text: 'Veeret',
-                                                      style: GoogleFonts.barlow(
-                                                        color: const Color(
-                                                          0xFF4BA3FF,
+                                                  ),
+                                                  const SizedBox(height: 12),
+                                                  Text(
+                                                    'Rutas en vivo. Avisos al instante.\nTodo tu transporte en una sola app.',
+                                                    textAlign: TextAlign.center,
+                                                    style: GoogleFonts.barlow(
+                                                      color: const Color(
+                                                        0xFFE2E8F0,
+                                                      ),
+                                                      fontSize: 14,
+                                                      height: 1.45,
+                                                      fontWeight:
+                                                          FontWeight.w400,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+
+                                        const Spacer(),
+                                        SizedBox(
+                                          height: _mostrandoOpcionesUsuario
+                                              ? 16
+                                              : 24,
+                                        ),
+
+                                        // Zona de acciones: 2 apartados abajo (Usuario / Empresa)
+                                        // o panel semitransparente de perfiles centrado en toda la mitad
+                                        AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 300,
+                                          ),
+                                          switchInCurve: Curves.easeOutCubic,
+                                          switchOutCurve: Curves.easeInCubic,
+                                          transitionBuilder:
+                                              (child, animacion) {
+                                            return FadeTransition(
+                                              opacity: animacion,
+                                              child: ScaleTransition(
+                                                scale: Tween<double>(
+                                                  begin: 0.96,
+                                                  end: 1.0,
+                                                ).animate(animacion),
+                                                child: child,
+                                              ),
+                                            );
+                                          },
+                                          child: _mostrandoOpcionesUsuario
+                                              ? _RecuadroOpcionesUsuario(
+                                                  key: const ValueKey(
+                                                    'opciones-usuario',
+                                                  ),
+                                                  alVolver: () => setState(
+                                                    () =>
+                                                        _mostrandoOpcionesUsuario =
+                                                            false,
+                                                  ),
+                                                  alElegirConductorBus: () =>
+                                                      _iniciarTransicion(
+                                                    _TipoTransicionBienvenida
+                                                        .conductorBus,
+                                                  ),
+                                                  alElegirConductorParticular:
+                                                      () => context.go(
+                                                    RutasApp.acceso,
+                                                  ),
+                                                  alElegirPasajero: () =>
+                                                      _iniciarTransicion(
+                                                    _TipoTransicionBienvenida
+                                                        .pasajero,
+                                                  ),
+                                                )
+                                              : Column(
+                                                  key: const ValueKey(
+                                                    'botones-principales',
+                                                  ),
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .stretch,
+                                                  children: [
+                                                    FadeTransition(
+                                                      opacity:
+                                                          _opacidadBotonUsuario,
+                                                      child: SlideTransition(
+                                                        position:
+                                                            _desplazamientoBotonUsuario,
+                                                        child: ScaleTransition(
+                                                          scale:
+                                                              _escalaBotonUsuario,
+                                                          child:
+                                                              _BotonPildoraBienvenida(
+                                                            etiqueta: 'Usuario',
+                                                            esPrimario: true,
+                                                            alPresionar: () =>
+                                                                setState(
+                                                              () =>
+                                                                  _mostrandoOpcionesUsuario =
+                                                                      true,
+                                                            ),
+                                                          ),
                                                         ),
-                                                        fontSize: 38,
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                        fontStyle:
-                                                            FontStyle.italic,
-                                                        letterSpacing: -0.5,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(
+                                                      height: 12,
+                                                    ),
+                                                    FadeTransition(
+                                                      opacity:
+                                                          _opacidadBotonEmpresa,
+                                                      child: SlideTransition(
+                                                        position:
+                                                            _desplazamientoBotonEmpresa,
+                                                        child: ScaleTransition(
+                                                          scale:
+                                                              _escalaBotonEmpresa,
+                                                          child:
+                                                              _BotonPildoraBienvenida(
+                                                            etiqueta: 'Empresa',
+                                                            esPrimario: false,
+                                                            alPresionar: () =>
+                                                                context.go(
+                                                              RutasApp
+                                                                  .accesoEmpresa,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(
+                                                      height: 18,
+                                                    ),
+                                                    FadeTransition(
+                                                      opacity: _opacidadPie,
+                                                      child: SlideTransition(
+                                                        position:
+                                                            _desplazamientoPie,
+                                                        child: Wrap(
+                                                          alignment:
+                                                              WrapAlignment
+                                                                  .center,
+                                                          crossAxisAlignment:
+                                                              WrapCrossAlignment
+                                                                  .center,
+                                                          children: [
+                                                            Text(
+                                                              '¿Ya tienes cuenta? ',
+                                                              style: GoogleFonts
+                                                                  .barlow(
+                                                                color:
+                                                                    const Color(
+                                                                  0xFFCBD5E1,
+                                                                ),
+                                                                fontSize: 13.5,
+                                                              ),
+                                                            ),
+                                                            GestureDetector(
+                                                              onTap: () =>
+                                                                  context.go(
+                                                                RutasApp.acceso,
+                                                              ),
+                                                              behavior:
+                                                                  HitTestBehavior
+                                                                      .opaque,
+                                                              child: Padding(
+                                                                padding:
+                                                                    const EdgeInsets
+                                                                        .symmetric(
+                                                                  vertical: 4,
+                                                                  horizontal: 2,
+                                                                ),
+                                                                child: Text(
+                                                                  'Inicia sesión',
+                                                                  style:
+                                                                      GoogleFonts
+                                                                          .barlow(
+                                                                    color:
+                                                                        const Color(
+                                                                      0xFF4BA3FF,
+                                                                    ),
+                                                                    fontSize:
+                                                                        13.5,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
                                                       ),
                                                     ),
                                                   ],
                                                 ),
-                                                textAlign: TextAlign.center,
-                                              ),
-                                            ],
-                                          ),
                                         ),
-                                      ),
 
-                                      // Eslogan, separador sutil y subtítulo
-                                      // (se ocultan al mostrar el selector de perfiles para centrarlo en toda la mitad)
-                                      if (!_mostrandoOpcionesUsuario)
+                                        if (_mostrandoOpcionesUsuario) ...[
+                                          const SizedBox(height: 16),
+                                          const Spacer(flex: 2),
+                                        ] else
+                                          const SizedBox(height: 14),
+
                                         FadeTransition(
-                                          opacity: _opacidadTextos,
-                                          child: SlideTransition(
-                                            position: _desplazamientoTextos,
-                                            child: Column(
-                                              children: [
-                                                const SizedBox(height: 6),
-                                                Text(
-                                                  'Ubica. Sigue. Viaja.',
-                                                  textAlign: TextAlign.center,
-                                                  style: GoogleFonts.barlow(
-                                                    color:
-                                                        const Color(0xFFF1F5F9),
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.w500,
-                                                    letterSpacing: 0.25,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 12),
-                                                Container(
-                                                  width: 34,
-                                                  height: 2.5,
-                                                  decoration: BoxDecoration(
-                                                    color:
-                                                        const Color(0xFF59A8FF),
-                                                    borderRadius:
-                                                        BorderRadius.circular(2),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 12),
-                                                Text(
-                                                  'Rutas en vivo. Avisos al instante.\nTodo tu transporte en una sola app.',
-                                                  textAlign: TextAlign.center,
-                                                  style: GoogleFonts.barlow(
-                                                    color:
-                                                        const Color(0xFFE2E8F0),
-                                                    fontSize: 14,
-                                                    height: 1.45,
-                                                    fontWeight: FontWeight.w400,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
+                                          opacity: _opacidadPie,
+                                          child: _IndicadoresBienvenida(
+                                            indiceActivo:
+                                                _mostrandoOpcionesUsuario
+                                                    ? 1
+                                                    : 0,
                                           ),
                                         ),
-
-                                      const Spacer(),
-                                      SizedBox(
-                                        height:
-                                            _mostrandoOpcionesUsuario ? 16 : 24,
-                                      ),
-
-                                      // Zona de acciones: 2 apartados abajo (Usuario / Empresa)
-                                      // o panel semitransparente de perfiles centrado en toda la mitad
-                                      FadeTransition(
-                                        opacity: _opacidadBotones,
-                                        child: SlideTransition(
-                                          position: _desplazamientoBotones,
-                                          child: AnimatedSwitcher(
-                                            duration: const Duration(
-                                              milliseconds: 300,
-                                            ),
-                                            switchInCurve: Curves.easeOutCubic,
-                                            switchOutCurve: Curves.easeInCubic,
-                                            transitionBuilder:
-                                                (child, animacion) {
-                                              return FadeTransition(
-                                                opacity: animacion,
-                                                child: ScaleTransition(
-                                                  scale: Tween<double>(
-                                                    begin: 0.96,
-                                                    end: 1.0,
-                                                  ).animate(animacion),
-                                                  child: child,
-                                                ),
-                                              );
-                                            },
-                                            child: _mostrandoOpcionesUsuario
-                                                ? _RecuadroOpcionesUsuario(
-                                                    key: const ValueKey(
-                                                      'opciones-usuario',
-                                                    ),
-                                                    alVolver: () => setState(
-                                                      () =>
-                                                          _mostrandoOpcionesUsuario =
-                                                              false,
-                                                    ),
-                                                    alElegirConductorBus: () =>
-                                                        context.go(
-                                                      RutasApp
-                                                          .accesoConductorBus,
-                                                    ),
-                                                    alElegirConductorParticular:
-                                                        () => context.go(
-                                                      RutasApp.acceso,
-                                                    ),
-                                                    alElegirPasajero: () =>
-                                                        context.go(
-                                                      RutasApp.registroPasajero,
-                                                    ),
-                                                  )
-                                                : Column(
-                                                    key: const ValueKey(
-                                                      'botones-principales',
-                                                    ),
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .stretch,
-                                                    children: [
-                                                      _BotonPildoraBienvenida(
-                                                        etiqueta: 'Usuario',
-                                                        esPrimario: true,
-                                                        alPresionar: () =>
-                                                            setState(
-                                                          () =>
-                                                              _mostrandoOpcionesUsuario =
-                                                                  true,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(
-                                                        height: 12,
-                                                      ),
-                                                      _BotonPildoraBienvenida(
-                                                        etiqueta: 'Empresa',
-                                                        esPrimario: false,
-                                                        alPresionar: () =>
-                                                            context.go(
-                                                          RutasApp
-                                                              .accesoEmpresa,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(
-                                                        height: 18,
-                                                      ),
-                                                      Wrap(
-                                                        alignment:
-                                                            WrapAlignment
-                                                                .center,
-                                                        crossAxisAlignment:
-                                                            WrapCrossAlignment
-                                                                .center,
-                                                        children: [
-                                                          Text(
-                                                            '¿Ya tienes cuenta? ',
-                                                            style: GoogleFonts
-                                                                .barlow(
-                                                              color:
-                                                                  const Color(
-                                                                0xFFCBD5E1,
-                                                              ),
-                                                              fontSize: 13.5,
-                                                            ),
-                                                          ),
-                                                          GestureDetector(
-                                                            onTap: () =>
-                                                                context.go(
-                                                              RutasApp.acceso,
-                                                            ),
-                                                            behavior:
-                                                                HitTestBehavior
-                                                                    .opaque,
-                                                            child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets
-                                                                      .symmetric(
-                                                                vertical: 4,
-                                                                horizontal: 2,
-                                                              ),
-                                                              child: Text(
-                                                                'Inicia sesión',
-                                                                style:
-                                                                    GoogleFonts
-                                                                        .barlow(
-                                                                  color:
-                                                                      const Color(
-                                                                    0xFF4BA3FF,
-                                                                  ),
-                                                                  fontSize:
-                                                                      13.5,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ],
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-
-                                      if (_mostrandoOpcionesUsuario) ...[
-                                        const SizedBox(height: 16),
-                                        const Spacer(flex: 2),
-                                      ] else
-                                        const SizedBox(height: 14),
-
-                                      _IndicadoresBienvenida(
-                                        indiceActivo:
-                                            _mostrandoOpcionesUsuario ? 1 : 0,
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
+            ),
             ),
           ),
         ],

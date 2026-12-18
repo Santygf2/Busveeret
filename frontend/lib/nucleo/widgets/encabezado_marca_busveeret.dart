@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/tema/colores_busveeret.dart';
+import 'logo_animado_busveeret.dart';
 
-/// Encabezado oficial de marca BusVeeret con el logo real de la aplicación
-/// enmarcado en su halo cian neón (`#00E5FF`).
+/// Encabezado oficial de marca BusVeeret con el nuevo logo 3D de la aplicación.
 class EncabezadoMarcaBusveeret extends StatelessWidget {
   const EncabezadoMarcaBusveeret({
     super.key,
@@ -20,8 +20,8 @@ class EncabezadoMarcaBusveeret extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 34,
-          height: 34,
+          width: 36,
+          height: 36,
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -31,15 +31,10 @@ class EncabezadoMarcaBusveeret extends StatelessWidget {
               width: 1.2,
             ),
           ),
-          child: ClipOval(
-            child: Image.asset(
-              'assets/imagenes/busveeret_logo.png',
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.directions_bus_rounded,
-                size: 18,
-                color: acento,
-              ),
+          child: const Center(
+            child: LogoAnimadoBusveeret(
+              tamano: 30,
+              animado: false,
             ),
           ),
         ),
