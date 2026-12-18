@@ -7,6 +7,7 @@ import '../../modulos/autenticacion/presentacion/pantallas/pantalla_bienvenida_b
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_certificados_particular.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_panel_usuario.dart';
 import '../../modulos/autenticacion/presentacion/pantallas/pantalla_registro_empresa.dart';
+import '../../modulos/autenticacion/presentacion/pantallas/pantalla_registro_pasajero.dart';
 import '../../modulos/empresas/presentacion/pantallas/pantalla_pago_wompi_empresa.dart';
 import '../../modulos/flota_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
 import '../../modulos/flota_bus/presentacion/pantallas/pantalla_dashboard_empresa.dart';
@@ -40,6 +41,10 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
       GoRoute(
         path: RutasApp.acceso,
         builder: (context, state) => const PantallaAcceso(),
+      ),
+      GoRoute(
+        path: RutasApp.registroPasajero,
+        builder: (context, state) => const PantallaRegistroPasajero(),
       ),
       GoRoute(
         path: RutasApp.accesoConductorBus,
