@@ -1,7 +1,7 @@
 x-servicio: &servicio
   restart: unless-stopped
   env_file:
-    - path: .env
+    - path: ${ARCHIVO_ENTORNO_BACKEND:-.env}
       required: false
 
 services:
@@ -42,7 +42,7 @@ services:
   migraciones:
     profiles: [admin]
     image: postgis/postgis:16-3.5
-    env_file: .env
+    env_file: ${ARCHIVO_ENTORNO_BACKEND:-.env}
     volumes:
       - ./migraciones:/migraciones:ro
     entrypoint: ["/bin/sh", "-ec"]

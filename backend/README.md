@@ -56,7 +56,17 @@ Ejecuta los comandos desde `backend/`. Crea `.env` con `umask 077 && cp .env.exa
 
 ### Local con PostgreSQL, Redis y correo capturado
 
-Para iniciar sin correo, puedes conservar `OTP_MODO_ENTREGA=local`. Este modo guarda el último código solo en memoria y está pensado para pruebas automatizadas. Para ver el correo del piloto, prepara un certificado **solo local** y activa el capturador:
+Si `.env` ya apunta a Supabase o Redis externos, prepara una configuración separada para el ensayo. El perfil `local` activa contenedores, pero las URLs de conexión salen del archivo de entorno. El siguiente bloque selecciona la plantilla local, aísla los volúmenes con un nombre de proyecto propio y mantiene los puertos accesibles solo desde este equipo:
+
+```bash
+export ARCHIVO_ENTORNO_BACKEND="$(mktemp)"
+cp .env.example "$ARCHIVO_ENTORNO_BACKEND"
+compose_local() {
+  docker compose --env-file "$ARCHIVO_ENTORNO_BACKEND" -p busveeret-local "$@"
+}
+```
+
+Para iniciar sin correo, conserva `OTP_MODO_ENTREGA=local` y omite el contenedor `correo`. Este modo guarda el último código solo en memoria y está pensado para pruebas automatizadas. Para capturar el correo local, prepara un certificado:
 
 ```bash
 mkdir -p certificados_locales
@@ -65,18 +75,18 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=correo \
   -out certificados_locales/correo.pem
 ```
 
-En `.env` pon `OTP_MODO_ENTREGA=smtp`, `SMTP_HOST=correo`, `SMTP_PUERTO=1025`, `SMTP_SEGURIDAD=starttls`, `SSL_CERT_FILE=/certificados/correo.pem` y deja vacíos usuario y contraseña. El certificado y la clave local quedan fuera de Git.
+En el archivo indicado por `ARCHIVO_ENTORNO_BACKEND` pon `OTP_MODO_ENTREGA=smtp`, `SMTP_HOST=correo`, `SMTP_PUERTO=1025`, `SMTP_SEGURIDAD=starttls`, `SSL_CERT_FILE=/certificados/correo.pem` y deja vacíos usuario y contraseña. El certificado y la clave local quedan fuera de Git.
 
 ```bash
-docker compose --profile local up -d --wait postgres redis correo
-docker compose run --rm migraciones
-docker compose up -d --build autenticacion-core flota-bus-gtfs viajes-particulares reportes-chat-ia
+compose_local --profile local up -d --wait postgres redis correo
+compose_local run --rm migraciones
+compose_local up -d --build autenticacion-core flota-bus-gtfs viajes-particulares reportes-chat-ia
 curl -fsS http://127.0.0.1:8001/salud
 curl -fsS -H 'Content-Type: application/json' -d '{"correo":"piloto@example.org"}' \
   http://127.0.0.1:8001/autenticacion/otp/solicitar
 ```
 
-El correo aparece en Mailpit, en `http://127.0.0.1:8025`. Los demás servicios tienen `/salud` y `/docs` en `8002` a `8004`. Si un puerto está ocupado, cambia `PUERTO_AUTH`, `PUERTO_FLOTA`, `PUERTO_PARTICULARES`, `PUERTO_REPORTES` o `PUERTO_MAILPIT` y usa el puerto resultante. El perfil local es solo para desarrollo.
+El correo aparece en Mailpit, en `http://127.0.0.1:8025`. Los demás servicios tienen `/salud` y `/docs` en `8002` a `8004`. Si un puerto está ocupado, cambia `PUERTO_AUTH`, `PUERTO_FLOTA`, `PUERTO_PARTICULARES`, `PUERTO_REPORTES` o `PUERTO_MAILPIT` en el archivo temporal y usa el puerto resultante. Al terminar, ejecuta `compose_local --profile local down`, borra el archivo temporal y ejecuta `unset ARCHIVO_ENTORNO_BACKEND` antes de volver al entorno externo.
 
 ### Supabase y Redis externos
 
