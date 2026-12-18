@@ -1,8 +1,11 @@
 import 'package:busveeret_app/app/aplicacion_busveeret.dart';
 import 'package:busveeret_app/app/rutas/enrutador_app.dart';
+import 'package:busveeret_app/modulos/autenticacion/datos/repositorio_autenticacion.dart';
+import 'package:busveeret_app/modulos/autenticacion/estado/controlador_sesion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   setUpAll(() {
@@ -10,11 +13,16 @@ void main() {
   });
 
   testWidgets(
-      'renderiza la bienvenida con Usuario y Empresa, y al tocar Usuario despliega las 3 opciones sobre el video',
+      'renderiza la bienvenida con Usuario y Empresa, centra las 3 opciones y abre el registro minimalista de Pasajero',
       (tester) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: AplicacionBusveeret(),
+      ProviderScope(
+        overrides: [
+          proveedorRepositorioAutenticacion.overrideWithValue(
+            RepositorioAutenticacionSimulado(retardoSimulado: Duration.zero),
+          ),
+        ],
+        child: const AplicacionBusveeret(),
       ),
     );
     await tester.pump(const Duration(milliseconds: 1300));
@@ -37,7 +45,26 @@ void main() {
     await tester.tap(find.text('Pasajero'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ingresa a tu ruta'), findsOneWidget);
+    expect(find.text('Crea tu cuenta'), findsOneWidget);
+    expect(find.text('Continuar'), findsOneWidget);
+
+    final camposDatos = find.byType(TextFormField);
+    await tester.enterText(camposDatos.at(0), 'Sofía Ramírez');
+    await tester.enterText(camposDatos.at(1), 'sofia.nueva@busveeret.co');
+    await tester.enterText(camposDatos.at(2), 'ClaveSegura2026!');
+
+    await tester.ensureVisible(find.text('Continuar'));
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verifica tu correo'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, '123456');
+    await tester.ensureVisible(find.text('Crear cuenta'));
+    await tester.tap(find.text('Crear cuenta'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Panel de pasajero'), findsOneWidget);
+    expect(find.text('Sofía Ramírez'), findsOneWidget);
   });
 
   testWidgets('renderiza la pantalla de acceso multi-rol con branding BusVeeret',
