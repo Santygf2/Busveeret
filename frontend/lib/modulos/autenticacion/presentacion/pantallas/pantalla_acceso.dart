@@ -12,6 +12,7 @@ import '../../../../nucleo/validadores/validadores_formulario.dart';
 import '../../../../nucleo/widgets/barra_segmentada_busveeret.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/campo_entrada_busveeret.dart';
+import '../../../../nucleo/widgets/logo_animado_busveeret.dart';
 import '../../estado/controlador_sesion.dart';
 import '../../modelos/modelos_autenticacion.dart';
 import '../widgets/botones_oauth_busveeret.dart';
@@ -297,32 +298,11 @@ class _PantallaAccesoState extends ConsumerState<PantallaAcceso> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Logo oficial BusVeeret con acabado sereno y limpio
-                          Center(
-                            child: Container(
-                              width: 72,
-                              height: 72,
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: ColoresBusveeret.superficieCabina,
-                                border: Border.all(
-                                  color: ColoresBusveeret.rutaCianCabina
-                                      .withValues(alpha: 0.45),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: ClipOval(
-                                child: Image.asset(
-                                  'assets/imagenes/busveeret_logo.png',
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => const Icon(
-                                    Icons.directions_bus_rounded,
-                                    size: 34,
-                                    color: ColoresBusveeret.rutaCianCabina,
-                                  ),
-                                ),
-                              ),
+                          // Logo oficial BusVeeret (nuevo logo 3D)
+                          const Center(
+                            child: LogoAnimadoBusveeret(
+                              tamano: 76,
+                              animado: false,
                             ),
                           ),
                           const SizedBox(height: 14),
