@@ -266,7 +266,7 @@ class _PantallaBienvenidaBusveeretState
     VideoPlayerController? candidato;
     try {
       candidato = VideoPlayerController.asset(widget.rutaVideo);
-      await candidato.initialize().timeout(const Duration(seconds: 3));
+      await candidato.initialize().timeout(const Duration(seconds: 8));
       if (!mounted) {
         unawaited(candidato.dispose().catchError((_) {}));
         return;
