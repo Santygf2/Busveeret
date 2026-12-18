@@ -35,6 +35,7 @@ from servicios.autenticacion_core.infraestructura.adaptador_redis import (
 from servicios.autenticacion_core.infraestructura.adaptador_wompi import (
     AdaptadorPasarelaWompi,
 )
+from servicios.autenticacion_core.infraestructura.notificador_smtp import NotificadorOTPSMTP
 from servicios.autenticacion_core.infraestructura.repositorios_postgres import (
     RepositorioConductoresBusPostgres,
     RepositorioEmpresasPostgres,
@@ -75,7 +76,11 @@ class ContenedorCore:
             )
 
         self.gestor_jwt = GestorJWT(self.configuracion)
-        self.notificador_otp: PuertoNotificadorOTP = NotificadorOTPLocal()
+        self.notificador_otp: PuertoNotificadorOTP = (
+            NotificadorOTPSMTP(self.configuracion)
+            if self.configuracion.otp_modo_entrega == "smtp"
+            else NotificadorOTPLocal()
+        )
         self.pasarela_pago: PuertoPasarelaPago = AdaptadorPasarelaWompi(self.configuracion)
         self.proveedor_oauth: PuertoProveedorOAuth = AdaptadorProveedorOAuth(self.configuracion)
         self.almacenamiento_archivos: PuertoAlmacenamientoArchivos = (
@@ -108,7 +113,10 @@ class ContenedorCore:
 
     @property
     def almacen_otp_sesiones(self) -> PuertoAlmacenamientoOTPYSesiones:
-        return AdaptadorRedisOTPYSesiones(self.redis.cliente)
+        return AdaptadorRedisOTPYSesiones(
+            self.redis.cliente, self.configuracion.otp_reenvio_segundos,
+            self.configuracion.otp_intentos_maximos,
+        )
 
 
 def obtener_contenedor(request: Request) -> ContenedorCore:

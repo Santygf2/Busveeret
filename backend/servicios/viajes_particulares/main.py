@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from compartido.infraestructura.arranque import conectar_dependencias
 from compartido.infraestructura.manejadores_error import registrar_manejadores_excepciones
 from servicios.viajes_particulares.infraestructura.dependencias import ContenedorParticular
 from servicios.viajes_particulares.infraestructura.rutas_mascotas import (
@@ -28,7 +29,7 @@ def crear_aplicacion_particular(
     @asynccontextmanager
     async def ciclo_vida(_app: FastAPI) -> AsyncIterator[None]:
         try:
-            await contenedor_activo.base_datos.conectar()
+            await conectar_dependencias(contenedor_activo, "viajes_particulares")
             yield
         finally:
             await contenedor_activo.base_datos.cerrar()

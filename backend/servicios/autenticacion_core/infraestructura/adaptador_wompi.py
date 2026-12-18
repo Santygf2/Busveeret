@@ -3,9 +3,12 @@
 import hashlib
 import hmac
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
+
+import httpx
 
 from compartido.configuracion import Configuracion
+from compartido.dominio.excepciones import ErrorIntegracionExterna
 from servicios.autenticacion_core.dominio.puertos import (
     DatosCheckoutWompi,
     PuertoPasarelaPago,
@@ -58,6 +61,8 @@ class AdaptadorPasarelaWompi(PuertoPasarelaPago):
         monto_cop: int,
         correo_cliente: str,
     ) -> DatosCheckoutWompi:
+        if not self._configuracion.wompi_habilitado:
+            raise ErrorIntegracionExterna("Wompi está deshabilitado.", codigo="WOMPI_DESHABILITADO")
         monto_centavos = monto_cop * 100
         moneda = "COP"
 
@@ -92,6 +97,25 @@ class AdaptadorPasarelaWompi(PuertoPasarelaPago):
             url_redireccion=self._configuracion.wompi_url_redireccion,
         )
 
+    async def consultar_transaccion(self, id_transaccion: str) -> dict[str, Any]:
+        cfg = self._configuracion
+        url = f"{cfg.wompi_url_base.rstrip('/')}/transactions/{quote(id_transaccion, safe='')}"
+        try:
+            async with httpx.AsyncClient(timeout=8) as cliente:
+                respuesta = await cliente.get(
+                    url,
+                    headers={"Authorization": f"Bearer {cfg.wompi_llave_privada}"},
+                )
+                respuesta.raise_for_status()
+                datos = respuesta.json()["data"]
+                if not isinstance(datos, dict) or datos.get("id") != id_transaccion:
+                    raise ValueError()
+                return datos
+        except (httpx.HTTPError, KeyError, ValueError):
+            raise ErrorIntegracionExterna(
+                "No se pudo confirmar la transacción con Wompi.", codigo="WOMPI_NO_DISPONIBLE"
+            ) from None
+
     def validar_firma_webhook(
         self,
         payload: dict[str, Any],
@@ -104,15 +128,29 @@ class AdaptadorPasarelaWompi(PuertoPasarelaPago):
         if not calculado:
             return False
 
-        checksum_cuerpo = str(payload.get("signature", {}).get("checksum", "")).strip().lower()
-        if not checksum_cuerpo:
-            return False
+        checksum_cuerpo = str(payload.get("signature", {}).get("checksum") or "").strip().lower()
+        checksum_header = (encabezado_checksum or "").strip().lower()
+        firmas = [valor for valor in (checksum_cuerpo, checksum_header) if valor]
+        return bool(firmas) and all(hmac.compare_digest(calculado, valor) for valor in firmas)
 
-        coincide_cuerpo = hmac.compare_digest(calculado.lower(), checksum_cuerpo)
-        if not coincide_cuerpo:
-            return False
 
-        if encabezado_checksum is not None:
-            return hmac.compare_digest(calculado.lower(), encabezado_checksum.strip().lower())
-
-        return True
+def validar_configuracion_wompi(cfg: Configuracion) -> None:
+    ambientes = {"https://sandbox.wompi.co/v1": "test", "https://production.wompi.co/v1": "prod"}
+    ambiente = ambientes.get(cfg.wompi_url_base.rstrip("/"))
+    if not ambiente:
+        raise RuntimeError("Configuración inválida: WOMPI_URL_BASE")
+    valores = (
+        ("WOMPI_LLAVE_PUBLICA", cfg.wompi_llave_publica, f"pub_{ambiente}_"),
+        ("WOMPI_LLAVE_PRIVADA", cfg.wompi_llave_privada, f"prv_{ambiente}_"),
+        ("WOMPI_SECRETO_EVENTOS", cfg.wompi_secreto_eventos, f"{ambiente}_events_"),
+        ("WOMPI_SECRETO_INTEGRIDAD", cfg.wompi_secreto_integridad, f"{ambiente}_integrity_"),
+    )
+    errores = [nombre for nombre, valor, prefijo in valores
+               if not valor.startswith(prefijo) or not valor[len(prefijo):].strip()
+               or "reemplazar" in valor.lower()]
+    if cfg.wompi_monto_suscripcion_cop <= 0:
+        errores.append("WOMPI_MONTO_SUSCRIPCION_COP")
+    if cfg.wompi_dias_vigencia_suscripcion <= 0:
+        errores.append("WOMPI_DIAS_VIGENCIA_SUSCRIPCION")
+    if errores:
+        raise RuntimeError("Configuración Wompi inválida: " + ", ".join(errores))

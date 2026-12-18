@@ -181,6 +181,9 @@ class PuertoPasarelaPago(ABC):
     ) -> DatosCheckoutWompi:
         """Prepara los parámetros firmados y URL de checkout para pago en Wompi."""
 
+    async def consultar_transaccion(self, id_transaccion: str) -> dict[str, Any]:
+        raise NotImplementedError
+
     @abstractmethod
     def validar_firma_webhook(
         self,
@@ -209,6 +212,12 @@ class PuertoAlmacenamientoOTPYSesiones(ABC):
     @abstractmethod
     async def guardar_otp(self, correo: str, codigo: str, ttl_segundos: int) -> None:
         """Guarda un código OTP con expiración automática."""
+
+    async def emitir_otp(
+        self, correo: str, codigo: str, ttl: int, notificador: PuertoNotificadorOTP
+    ) -> None:
+        await notificador.enviar_codigo_otp(correo, codigo, ttl)
+        await self.guardar_otp(correo, codigo, ttl)
 
     @abstractmethod
     async def verificar_y_consumir_otp(self, correo: str, codigo: str) -> bool:
