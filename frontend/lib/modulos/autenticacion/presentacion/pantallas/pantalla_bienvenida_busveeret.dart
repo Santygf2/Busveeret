@@ -354,7 +354,7 @@ class _PantallaBienvenidaBusveeretState
                   fit: BoxFit.cover,
                   alignment: Alignment.center,
                   gaplessPlayback: true,
-                  filterQuality: FilterQuality.medium,
+                  filterQuality: FilterQuality.high,
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 );
               },

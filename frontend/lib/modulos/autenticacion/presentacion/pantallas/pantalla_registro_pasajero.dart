@@ -36,8 +36,9 @@ class _PantallaRegistroPasajeroState
   final _otpCtrl = TextEditingController();
 
   late final AnimationController _controladorEntrada;
-  late final Animation<double> _opacidadEntrada;
-  late final Animation<Offset> _desplazamientoFormulario;
+  late final Animation<double> _opacidadVeloYBarra;
+  late final Animation<double> _opacidadTarjeta;
+  late final Animation<Offset> _desplazamientoTarjeta;
 
   bool _pasoVerificacion = false;
   bool _ocultarContrasena = true;
@@ -51,22 +52,57 @@ class _PantallaRegistroPasajeroState
     super.initState();
     _controladorEntrada = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 560),
+      duration: const Duration(milliseconds: 1050),
     );
-    _opacidadEntrada = CurvedAnimation(
+    _opacidadVeloYBarra = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: Curves.easeOut,
+      curve: const Interval(0.0, 0.36, curve: Curves.easeOut),
     );
-    _desplazamientoFormulario = Tween<Offset>(
-      begin: const Offset(0, 0.16),
+    _opacidadTarjeta = CurvedAnimation(
+      parent: _controladorEntrada,
+      curve: const Interval(0.08, 0.48, curve: Curves.easeOut),
+    );
+    _desplazamientoTarjeta = Tween<Offset>(
+      begin: const Offset(0, 0.05),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _controladorEntrada,
-        curve: Curves.easeOutCubic,
+        curve: const Interval(0.08, 0.54, curve: Curves.easeOutQuart),
       ),
     );
     _controladorEntrada.forward();
+  }
+
+  /// Aplica una aparición escalonada suave (fade + elevación sutil) a cada
+  /// apartado del formulario para que brote de forma orgánica sin brincos.
+  Widget _envolverEntradaEscalonada({
+    required double inicio,
+    required double fin,
+    required Widget child,
+    double desplazamientoY = 0.10,
+  }) {
+    final curvaOpacidad = CurvedAnimation(
+      parent: _controladorEntrada,
+      curve: Interval(inicio, fin, curve: Curves.easeOut),
+    );
+    final desplazamiento = Tween<Offset>(
+      begin: Offset(0, desplazamientoY),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _controladorEntrada,
+        curve: Interval(inicio, fin, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    return FadeTransition(
+      opacity: curvaOpacidad,
+      child: SlideTransition(
+        position: desplazamiento,
+        child: child,
+      ),
+    );
   }
 
   @override
@@ -229,7 +265,7 @@ class _PantallaRegistroPasajeroState
           // la nitidez de la escena superior de los pasajeros en la parada.
           IgnorePointer(
             child: FadeTransition(
-              opacity: _opacidadEntrada,
+              opacity: _opacidadVeloYBarra,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -273,7 +309,7 @@ class _PantallaRegistroPasajeroState
                               children: [
                                 // Barra superior mínima sin tapar a los pasajeros
                                 FadeTransition(
-                                  opacity: _opacidadEntrada,
+                                  opacity: _opacidadVeloYBarra,
                                   child: Row(
                                     children: [
                                       _PildoraSuperiorDiscreta(
@@ -319,9 +355,9 @@ class _PantallaRegistroPasajeroState
 
                                 // Contenedor translúcido ordenado entrando suavemente abajo
                                 FadeTransition(
-                                  opacity: _opacidadEntrada,
+                                  opacity: _opacidadTarjeta,
                                   child: SlideTransition(
-                                    position: _desplazamientoFormulario,
+                                    position: _desplazamientoTarjeta,
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(24),
                                       child: BackdropFilter(
@@ -351,28 +387,39 @@ class _PantallaRegistroPasajeroState
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      _pasoVerificacion
-                                          ? 'Verifica tu correo'
-                                          : 'Crea tu cuenta',
-                                      style: GoogleFonts.barlow(
-                                        color: Colors.white,
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.15,
-                                        letterSpacing: -0.2,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _pasoVerificacion
-                                          ? 'Código enviado a ${ValidadoresFormulario.normalizarCorreo(_correoCtrl.text)}.'
-                                          : 'Solo lo esencial para ubicar buses y viajes.',
-                                      style: GoogleFonts.barlow(
-                                        color: const Color(0xFFCBD5E1)
-                                            .withValues(alpha: 0.85),
-                                        fontSize: 13,
-                                        height: 1.35,
+                                    _envolverEntradaEscalonada(
+                                      inicio: 0.16,
+                                      fin: 0.54,
+                                      desplazamientoY: 0.08,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Text(
+                                            _pasoVerificacion
+                                                ? 'Verifica tu correo'
+                                                : 'Crea tu cuenta',
+                                            style: GoogleFonts.barlow(
+                                              color: Colors.white,
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w600,
+                                              height: 1.15,
+                                              letterSpacing: -0.2,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            _pasoVerificacion
+                                                ? 'Código enviado a ${ValidadoresFormulario.normalizarCorreo(_correoCtrl.text)}.'
+                                                : 'Solo lo esencial para ubicar buses y viajes.',
+                                            style: GoogleFonts.barlow(
+                                              color: const Color(0xFFCBD5E1)
+                                                  .withValues(alpha: 0.85),
+                                              fontSize: 13,
+                                              height: 1.35,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
 
@@ -398,41 +445,48 @@ class _PantallaRegistroPasajeroState
 
                                     const SizedBox(height: 14),
 
-                                    Wrap(
-                                      alignment: WrapAlignment.center,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        Text(
-                                          '¿Ya tienes cuenta? ',
-                                          style: GoogleFonts.barlow(
-                                            color: const Color(0xFFCBD5E1)
-                                                .withValues(alpha: 0.85),
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                        GestureDetector(
-                                          onTap: _cargando
-                                              ? null
-                                              : () =>
-                                                  context.go(RutasApp.acceso),
-                                          behavior: HitTestBehavior.opaque,
-                                          child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 4,
-                                              horizontal: 2,
+                                    _envolverEntradaEscalonada(
+                                      inicio: 0.70,
+                                      fin: 1.0,
+                                      desplazamientoY: 0.08,
+                                      child: Wrap(
+                                        alignment: WrapAlignment.center,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            '¿Ya tienes cuenta? ',
+                                            style: GoogleFonts.barlow(
+                                              color: const Color(0xFFCBD5E1)
+                                                  .withValues(alpha: 0.85),
+                                              fontSize: 13,
                                             ),
-                                            child: Text(
-                                              'Inicia sesión',
-                                              style: GoogleFonts.barlow(
-                                                color: const Color(0xFF60A5FA),
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w600,
+                                          ),
+                                          GestureDetector(
+                                            onTap: _cargando
+                                                ? null
+                                                : () =>
+                                                    context.go(RutasApp.acceso),
+                                            behavior: HitTestBehavior.opaque,
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                vertical: 4,
+                                                horizontal: 2,
+                                              ),
+                                              child: Text(
+                                                'Inicia sesión',
+                                                style: GoogleFonts.barlow(
+                                                  color:
+                                                      const Color(0xFF60A5FA),
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                       ],
                                     ),
@@ -464,58 +518,75 @@ class _PantallaRegistroPasajeroState
         key: const ValueKey('paso-datos-pasajero'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _CampoLineaMinimalista(
-            etiqueta: 'Nombre completo',
-            sugerencia: 'Camila Pérez',
-            controlador: _nombreCtrl,
-            tipoTeclado: TextInputType.name,
-            habilitado: !_cargando,
-            validador: (valor) => ValidadoresFormulario.validarTextoRequerido(
-              valor,
-              etiqueta: 'tu nombre completo',
+          _envolverEntradaEscalonada(
+            inicio: 0.24,
+            fin: 0.62,
+            child: _CampoLineaMinimalista(
+              etiqueta: 'Nombre completo',
+              sugerencia: 'Camila Pérez',
+              controlador: _nombreCtrl,
+              tipoTeclado: TextInputType.name,
+              habilitado: !_cargando,
+              validador: (valor) => ValidadoresFormulario.validarTextoRequerido(
+                valor,
+                etiqueta: 'tu nombre completo',
+              ),
             ),
           ),
           const SizedBox(height: 14),
-          _CampoLineaMinimalista(
-            etiqueta: 'Correo electrónico',
-            sugerencia: 'camila@correo.com',
-            controlador: _correoCtrl,
-            tipoTeclado: TextInputType.emailAddress,
-            habilitado: !_cargando,
-            validador: ValidadoresFormulario.validarCorreo,
+          _envolverEntradaEscalonada(
+            inicio: 0.36,
+            fin: 0.74,
+            child: _CampoLineaMinimalista(
+              etiqueta: 'Correo electrónico',
+              sugerencia: 'camila@correo.com',
+              controlador: _correoCtrl,
+              tipoTeclado: TextInputType.emailAddress,
+              habilitado: !_cargando,
+              validador: ValidadoresFormulario.validarCorreo,
+            ),
           ),
           const SizedBox(height: 14),
-          _CampoLineaMinimalista(
-            etiqueta: 'Contraseña',
-            sugerencia: 'Mínimo 8 caracteres',
-            controlador: _contrasenaCtrl,
-            ocultarTexto: _ocultarContrasena,
-            accionTeclado: TextInputAction.done,
-            habilitado: !_cargando,
-            validador: ValidadoresFormulario.validarContrasenaSegura,
-            alEnviar: (_) => _continuarAVerificacion(),
-            sufijo: IconButton(
-              onPressed: () =>
-                  setState(() => _ocultarContrasena = !_ocultarContrasena),
-              splashRadius: 18,
-              visualDensity: VisualDensity.compact,
-              tooltip: _ocultarContrasena
-                  ? 'Mostrar contraseña'
-                  : 'Ocultar contraseña',
-              icon: Icon(
-                _ocultarContrasena
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                size: 18,
-                color: const Color(0xFF94A3B8),
+          _envolverEntradaEscalonada(
+            inicio: 0.48,
+            fin: 0.84,
+            child: _CampoLineaMinimalista(
+              etiqueta: 'Contraseña',
+              sugerencia: 'Mínimo 8 caracteres',
+              controlador: _contrasenaCtrl,
+              ocultarTexto: _ocultarContrasena,
+              accionTeclado: TextInputAction.done,
+              habilitado: !_cargando,
+              validador: ValidadoresFormulario.validarContrasenaSegura,
+              alEnviar: (_) => _continuarAVerificacion(),
+              sufijo: IconButton(
+                onPressed: () =>
+                    setState(() => _ocultarContrasena = !_ocultarContrasena),
+                splashRadius: 18,
+                visualDensity: VisualDensity.compact,
+                tooltip: _ocultarContrasena
+                    ? 'Mostrar contraseña'
+                    : 'Ocultar contraseña',
+                icon: Icon(
+                  _ocultarContrasena
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 18,
+                  color: const Color(0xFF94A3B8),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          _BotonMinimalistaPasajero(
-            etiqueta: 'Continuar',
-            cargando: _cargando,
-            alPresionar: _continuarAVerificacion,
+          _envolverEntradaEscalonada(
+            inicio: 0.60,
+            fin: 0.96,
+            desplazamientoY: 0.14,
+            child: _BotonMinimalistaPasajero(
+              etiqueta: 'Continuar',
+              cargando: _cargando,
+              alPresionar: _continuarAVerificacion,
+            ),
           ),
         ],
       ),
