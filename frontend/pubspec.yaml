@@ -67,6 +67,7 @@ flutter:
 
   assets:
     - assets/imagenes/
+    - assets/imagenes/logo_fotogramas/
     - assets/video/
 
   # To add assets to your application, add an assets section, like this:

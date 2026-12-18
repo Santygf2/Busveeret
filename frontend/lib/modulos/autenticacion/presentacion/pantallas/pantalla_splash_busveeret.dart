@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../app/rutas/rutas_app.dart';
 import '../../../../app/tema/colores_busveeret.dart';
+import '../../../../nucleo/widgets/logo_animado_busveeret.dart';
 
 /// Pantalla de bienvenida oficial de BusVeeret que reproduce el video de entrada
 /// `assets/video/bus_intro.mp4` exactamente como en `BoostBusSplashScreen.kt` y
@@ -124,30 +125,9 @@ class _PantallaSplashBusveeretState extends State<PantallaSplashBusveeret>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 92,
-                      height: 92,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: ColoresBusveeret.superficieCabina,
-                        border: Border.all(
-                          color: ColoresBusveeret.rutaCianCabina
-                              .withValues(alpha: 0.6),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/imagenes/busveeret_logo.png',
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const Icon(
-                            Icons.directions_bus_rounded,
-                            size: 44,
-                            color: ColoresBusveeret.rutaCianCabina,
-                          ),
-                        ),
-                      ),
+                    const LogoAnimadoBusveeret(
+                      tamano: 96,
+                      animado: true,
                     ),
                     const SizedBox(height: 16),
                     Text(
