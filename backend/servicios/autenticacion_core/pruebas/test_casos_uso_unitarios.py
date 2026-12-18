@@ -368,6 +368,16 @@ async def test_webhook_wompi_idempotente_y_validacion_firma_hmac(
     assert res_declined.estado_suscripcion == "rechazada"
     assert res_declined.estado_empresa == EstadoSuscripcionEmpresa.PENDIENTE_PAGO.value
 
+    payload_monto_incorrecto, checksum = construir_payload_webhook_wompi(
+        referencia_pago=referencia,
+        estado="APPROVED",
+        secreto_eventos=configuracion_pruebas.wompi_secreto_eventos,
+        monto_centavos=1,
+    )
+    with pytest.raises(ErrorValidacion) as error_monto:
+        await procesar_webhook.ejecutar(payload_monto_incorrecto, encabezado_checksum=checksum)
+    assert error_monto.value.codigo == "WOMPI_MONTO_O_MONEDA_INVALIDOS"
+
     # 3. Pago APPROVED firmado -> activa empresa y fija vigencia
     payload_ok, checksum_ok = construir_payload_webhook_wompi(
         referencia_pago=referencia,
@@ -384,6 +394,7 @@ async def test_webhook_wompi_idempotente_y_validacion_firma_hmac(
     # 4. Reenvío duplicado de APPROVED -> idempotente, no modifica vigencia
     res_dup = await procesar_webhook.ejecutar(payload_ok, encabezado_checksum=checksum_ok)
     assert res_dup.idempotente is True
+    assert (await procesar_webhook.ejecutar(payload_rechazado, checksum_rechazado)).idempotente
     assert (await repo_empresas.buscar_por_id(empresa.id)).suscripcion_vigente_hasta == vigencia_inicial
 
 

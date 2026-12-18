@@ -187,7 +187,9 @@ class IniciarCheckoutWompi:
                 codigo="EMPRESA_SUSPENDIDA",
             )
 
-        monto_final = monto_cop or self._configuracion.wompi_monto_suscripcion_cop
+        monto_final = self._configuracion.wompi_monto_suscripcion_cop
+        if monto_cop is not None and monto_cop != monto_final:
+            raise ErrorValidacion("El monto solicitado debe coincidir con el precio de la suscripción.")
         if monto_final <= 0:
             raise ErrorValidacion("El monto de suscripción en COP debe ser mayor a cero.")
 
@@ -234,43 +236,46 @@ class ProcesarWebhookWompi:
         payload: dict[str, Any],
         encabezado_checksum: str | None = None,
     ) -> ResultadoWebhookWompi:
-        transaccion = payload.get("data", {}).get("transaction", {})
+        if not self._configuracion.wompi_habilitado:
+            raise ErrorValidacion("Wompi está deshabilitado.", codigo="WOMPI_DESHABILITADO")
+        if not self._pasarela_pago.validar_firma_webhook(payload, encabezado_checksum):
+            raise ErrorAutenticacion(
+                "La firma criptográfica del webhook de Wompi no coincide.",
+                codigo="FIRMA_WOMPI_INVALIDA",
+            )
+        transaccion = payload.get("data", {}).get("transaction")
+        if not isinstance(transaccion, dict) or not transaccion.get("id"):
+            raise ErrorValidacion("El webhook no identifica una transacción.")
+        transaccion_id = str(transaccion["id"])
+        if self._configuracion.wompi_verificar_transaccion:
+            ambiente = "test" if "sandbox.wompi.co" in self._configuracion.wompi_url_base else "prod"
+            if payload.get("event") != "transaction.updated" or payload.get("environment") != ambiente:
+                raise ErrorValidacion("El evento o ambiente de Wompi no coincide.")
+            propiedades = payload["signature"]["properties"]
+            if "transaction.id" not in propiedades:
+                raise ErrorAutenticacion("La firma no cubre el ID de la transacción.")
+            transaccion = await self._pasarela_pago.consultar_transaccion(transaccion_id)
         referencia_pago = str(transaccion.get("reference", "")).strip()
-        transaccion_id = str(transaccion.get("id", "")).strip() or None
         estado_wompi = str(transaccion.get("status", "")).strip().upper()
-
         if not referencia_pago:
             raise ErrorValidacion(
                 "El webhook de Wompi no contiene una referencia de pago válida.",
                 codigo="WEBHOOK_SIN_REFERENCIA",
             )
-
         suscripcion = await self._repo_suscripciones.buscar_por_referencia(referencia_pago)
         if suscripcion is None:
-            raise ErrorNoEncontrado(
-                f"No existe una suscripción registrada para la referencia '{referencia_pago}'.",
-                codigo="SUSCRIPCION_NO_ENCONTRADA",
-            )
-
-        firma_valida = self._pasarela_pago.validar_firma_webhook(payload, encabezado_checksum)
-        if not firma_valida:
-            suscripcion.registrar_auditoria(
-                evento="firma_invalida",
-                detalle="Intento de webhook rechazado por firma HMAC/SHA-256 inválida.",
-                payload=payload,
-            )
-            await self._repo_suscripciones.actualizar(suscripcion)
-            raise ErrorAutenticacion(
-                "La firma criptográfica del webhook de Wompi no coincide.",
-                codigo="FIRMA_WOMPI_INVALIDA",
-            )
+            raise ErrorNoEncontrado("No existe una suscripción registrada para esta referencia.",
+                                    codigo="SUSCRIPCION_NO_ENCONTRADA")
+        if transaccion.get("currency") != "COP" or transaccion.get("amount_in_cents") != suscripcion.monto_cop * 100:
+            raise ErrorValidacion("La moneda o el monto no coinciden con el checkout.",
+                                  codigo="WOMPI_MONTO_O_MONEDA_INVALIDOS")
 
         empresa = await self._repo_empresas.buscar_por_id(suscripcion.empresa_id)
         if empresa is None:
             raise ErrorNoEncontrado("Empresa asociada a la suscripción no encontrada.")
 
         # Idempotencia: si ya fue aprobada anteriormente, no reprocesar ni extender vigencia doble
-        if suscripcion.estado == "aprobada" and estado_wompi == "APPROVED":
+        if suscripcion.estado == "aprobada":
             suscripcion.registrar_auditoria(
                 evento="webhook_duplicado_ignorado",
                 detalle=f"Webhook APPROVED duplicado para transacción {transaccion_id} ignorado por idempotencia.",

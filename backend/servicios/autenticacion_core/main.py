@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from compartido.infraestructura.arranque import conectar_dependencias
 from compartido.configuracion import Configuracion, obtener_configuracion
 from compartido.infraestructura.manejadores_error import registrar_manejadores_excepciones
 from servicios.autenticacion_core.infraestructura.dependencias import ContenedorCore
@@ -28,7 +29,14 @@ def crear_aplicacion(
     @asynccontextmanager
     async def ciclo_vida(app: FastAPI) -> AsyncIterator[None]:
         try:
-            await contenedor_activo.base_datos.conectar()
+            from servicios.autenticacion_core.infraestructura.notificador_smtp import errores_smtp
+            from servicios.autenticacion_core.infraestructura.adaptador_wompi import validar_configuracion_wompi
+
+            if cfg.otp_modo_entrega == "smtp" and (errores := errores_smtp(cfg)):
+                raise RuntimeError("Configuración SMTP inválida: " + ", ".join(errores))
+            if cfg.wompi_habilitado and cfg.wompi_verificar_transaccion:
+                validar_configuracion_wompi(cfg)
+            await conectar_dependencias(contenedor_activo, "autenticacion_core")
             yield
         finally:
             await contenedor_activo.base_datos.cerrar()

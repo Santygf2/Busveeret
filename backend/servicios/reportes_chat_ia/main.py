@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from compartido.infraestructura.arranque import conectar_dependencias
 from compartido.infraestructura.manejadores_error import registrar_manejadores_excepciones
 from servicios.reportes_chat_ia.infraestructura.dependencias import ContenedorReportesIA
 from servicios.reportes_chat_ia.infraestructura.rutas_asistente_ia import (
@@ -25,7 +26,7 @@ def crear_aplicacion_reportes_ia(
     @asynccontextmanager
     async def ciclo_vida(_app: FastAPI) -> AsyncIterator[None]:
         try:
-            await contenedor_activo.base_datos.conectar()
+            await conectar_dependencias(contenedor_activo, "reportes_chat_ia")
             yield
         finally:
             await contenedor_activo.base_datos.cerrar()

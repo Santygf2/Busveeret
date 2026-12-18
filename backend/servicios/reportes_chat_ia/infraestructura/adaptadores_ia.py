@@ -91,7 +91,7 @@ class AdaptadorGemini(PuertoAsistenteIA):
         }
         try:
             async with httpx.AsyncClient(timeout=self._timeout) as cliente:
-                resp = await cliente.post(url, params={"key": self._api_key}, json=cuerpo)
+                resp = await cliente.post(url, headers={"x-goog-api-key": self._api_key}, json=cuerpo)
                 resp.raise_for_status()
                 datos = resp.json()
                 texto = (

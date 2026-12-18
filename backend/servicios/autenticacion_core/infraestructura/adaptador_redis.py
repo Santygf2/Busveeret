@@ -1,7 +1,11 @@
 """Adaptador de Redis para códigos OTP con TTL y revocación de sesiones JWT."""
 
 import hmac
-import logging
+from uuid import uuid4
+
+from redis.exceptions import WatchError
+
+from compartido.dominio.excepciones import ErrorConflicto
 from typing import Any
 
 from servicios.autenticacion_core.dominio.puertos import (
@@ -9,14 +13,14 @@ from servicios.autenticacion_core.dominio.puertos import (
     PuertoNotificadorOTP,
 )
 
-logger = logging.getLogger("busveeret.otp")
-
 
 class AdaptadorRedisOTPYSesiones(PuertoAlmacenamientoOTPYSesiones):
     """Almacena códigos OTP con expiración (TTL) y lista negra de JTIs revocados en Redis."""
 
-    def __init__(self, cliente_redis: Any) -> None:
+    def __init__(self, cliente_redis: Any, reenvio: int = 30, intentos: int = 5) -> None:
         self._redis = cliente_redis
+        self._reenvio = reenvio
+        self._intentos = intentos
 
     @staticmethod
     def _clave_otp(correo: str) -> str:
@@ -29,17 +33,56 @@ class AdaptadorRedisOTPYSesiones(PuertoAlmacenamientoOTPYSesiones):
     async def guardar_otp(self, correo: str, codigo: str, ttl_segundos: int) -> None:
         await self._redis.setex(self._clave_otp(correo), ttl_segundos, codigo)
 
+    async def emitir_otp(
+        self, correo: str, codigo: str, ttl: int, notificador: PuertoNotificadorOTP
+    ) -> None:
+        bloqueo = f"{self._clave_otp(correo)}:envio"
+        marca = uuid4().hex
+        if not await self._redis.set(bloqueo, marca, nx=True, ex=180):
+            raise ErrorConflicto("Espera antes de solicitar otro código.", codigo="OTP_REENVIO_LIMITADO")
+        entregado = False
+        try:
+            await notificador.enviar_codigo_otp(correo, codigo, ttl)
+            entregado = True
+        finally:
+            async with self._redis.pipeline(transaction=True) as operacion:
+                try:
+                    await operacion.watch(bloqueo)
+                    if await operacion.get(bloqueo) == marca:
+                        operacion.multi()
+                        if entregado:
+                            operacion.set(self._clave_otp(correo), codigo, ex=ttl)
+                            operacion.expire(bloqueo, self._reenvio)
+                        else:
+                            operacion.delete(bloqueo)
+                        await operacion.execute()
+                    elif entregado:
+                        raise ErrorConflicto("Solicita un nuevo código.", codigo="OTP_REENVIO_LIMITADO")
+                except WatchError:
+                    if entregado:
+                        raise ErrorConflicto("Solicita un nuevo código.", codigo="OTP_REENVIO_LIMITADO") from None
+
     async def verificar_y_consumir_otp(self, correo: str, codigo: str) -> bool:
         clave = self._clave_otp(correo)
-        guardado = await self._redis.get(clave)
-        if guardado is None:
-            return False
-        if isinstance(guardado, bytes):
-            guardado = guardado.decode("utf-8")
-        if not hmac.compare_digest(str(guardado), str(codigo)):
-            return False
-        await self._redis.delete(clave)
-        return True
+        while True:
+            async with self._redis.pipeline(transaction=True) as operacion:
+                try:
+                    await operacion.watch(clave)
+                    valor = await operacion.get(clave)
+                    if valor is None:
+                        return False
+                    guardado, _, fallos = valor.partition(":")
+                    coincide = hmac.compare_digest(guardado.encode(), codigo.encode())
+                    intento = int(fallos or "0") + 1
+                    operacion.multi()
+                    if coincide or intento >= self._intentos:
+                        operacion.delete(clave)
+                    else:
+                        operacion.set(clave, f"{guardado}:{intento}", keepttl=True, xx=True)
+                    resultado = await operacion.execute()
+                    return coincide and resultado[0] == 1
+                except WatchError:
+                    continue
 
     async def revocar_token(self, jti: str, ttl_segundos: int) -> None:
         await self._redis.setex(self._clave_revocado(jti), max(1, ttl_segundos), "1")
@@ -49,7 +92,7 @@ class AdaptadorRedisOTPYSesiones(PuertoAlmacenamientoOTPYSesiones):
 
 
 class NotificadorOTPLocal(PuertoNotificadorOTP):
-    """Notificador OTP de desarrollo/sandbox que registra el código en log y memoria."""
+    """Notificador OTP de desarrollo/sandbox que conserva el código solo en memoria."""
 
     def __init__(self) -> None:
         self.ultimos_codigos: dict[str, str] = {}
@@ -61,9 +104,3 @@ class NotificadorOTPLocal(PuertoNotificadorOTP):
         ttl_segundos: int,
     ) -> None:
         self.ultimos_codigos[destino_correo] = codigo
-        logger.info(
-            "OTP generado para %s: %s (vigente por %s s)",
-            destino_correo,
-            codigo,
-            ttl_segundos,
-        )

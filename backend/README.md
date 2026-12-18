@@ -50,14 +50,42 @@ $env:MODO_MEMORIA="true"
 .\.venv\Scripts\uvicorn.exe servicios.reportes_chat_ia.main:app --reload --port 8004
 ```
 
-## Persistencia en Supabase
+## Arranque por entorno
 
-1. Crea el proyecto Supabase y ejecuta [la migración inicial](migraciones/001_esquema_inicial_postgis.sql) en el editor SQL del proyecto.
-2. Crea `.env` a partir de `.env.example`. Configura `MODO_MEMORIA=false` y guarda en `DATABASE_URL` la URI PostgreSQL del panel **Connect**, con `sslmode=require`. Usa conexión directa o Session Pooler para un servidor de larga duración. Transaction Pooler (6543) también está soportado y desactiva la caché de sentencias.
-3. Ajusta `REDIS_URL` y las credenciales de los proveedores que uses. Mantén `.env` local.
-4. Ejecuta `docker compose up --build` desde `backend/` o levanta los cuatro servicios con Uvicorn. Compose usa su propio contenedor Redis. Comprueba `/salud` y `/docs` en los puertos 8001 a 8004.
+Ejecuta los comandos desde `backend/`. Crea `.env` con `umask 077 && cp .env.example .env` al instalar por primera vez. Compose pasa sus valores a los cuatro servicios. Con Uvicorn, el proceso carga `.env` del directorio actual y las variables del proceso tienen prioridad. Compose usa los nombres `postgres`, `redis` y `correo` en su red. Con Uvicorn en el host, usa URLs de servicios accesibles desde el host.
 
-Los servicios acceden a las tablas mediante SQL en el esquema privado `busveeret`. La migración crea el esquema y no importa registros de una instancia MongoDB existente.
+### Local con PostgreSQL, Redis y correo capturado
+
+Para iniciar sin correo, puedes conservar `OTP_MODO_ENTREGA=local`. Este modo guarda el último código solo en memoria y está pensado para pruebas automatizadas. Para ver el correo del piloto, prepara un certificado **solo local** y activa el capturador:
+
+```bash
+mkdir -p certificados_locales
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=correo \
+  -addext subjectAltName=DNS:correo -keyout certificados_locales/correo.key \
+  -out certificados_locales/correo.pem
+```
+
+En `.env` pon `OTP_MODO_ENTREGA=smtp`, `SMTP_HOST=correo`, `SMTP_PUERTO=1025`, `SMTP_SEGURIDAD=starttls`, `SSL_CERT_FILE=/certificados/correo.pem` y deja vacíos usuario y contraseña. El certificado y la clave local quedan fuera de Git.
+
+```bash
+docker compose --profile local up -d --wait postgres redis correo
+docker compose run --rm migraciones
+docker compose up -d --build autenticacion-core flota-bus-gtfs viajes-particulares reportes-chat-ia
+curl -fsS http://127.0.0.1:8001/salud
+curl -fsS -H 'Content-Type: application/json' -d '{"correo":"piloto@example.org"}' \
+  http://127.0.0.1:8001/autenticacion/otp/solicitar
+```
+
+El correo aparece en Mailpit, en `http://127.0.0.1:8025`. Los demás servicios tienen `/salud` y `/docs` en `8002` a `8004`. Si un puerto está ocupado, cambia `PUERTO_AUTH`, `PUERTO_FLOTA`, `PUERTO_PARTICULARES`, `PUERTO_REPORTES` o `PUERTO_MAILPIT` y usa el puerto resultante. El perfil local es solo para desarrollo.
+
+### Supabase y Redis externos
+
+1. Completa `DATABASE_URL` y `REDIS_URL` en `.env`. Supabase proporciona la URI y el usuario en **Connect**. Usa TLS con `sslmode=require`. Para aplicar DDL usa preferiblemente conexión directa o Session Pooler. La aplicación también admite Transaction Pooler en 6543.
+2. Ejecuta `docker compose run --rm migraciones` desde `backend/`. En Supabase puedes ejecutar [el SQL inicial](migraciones/001_esquema_inicial_postgis.sql) en el editor del proyecto con el rol autorizado. Una segunda ejecución es idempotente para el mismo esquema. Si ya existen tablas distintas, respáldalas y revisa la compatibilidad antes. Este SQL no importa registros de MongoDB.
+3. Usa `docker compose up -d --build` sin perfil local, o los comandos Uvicorn de arriba con `MODO_MEMORIA=false`. El backend verifica al arrancar que PostgreSQL tenga el esquema y que Redis responda.
+4. En un hosting, define estas mismas variables por servicio en su gestor de secretos. La contraseña de PostgreSQL, la URL autenticada de Redis, los secretos de JWT y las credenciales de los proveedores pertenecen al gestor. Si usas Docker Compose, el proxy HTTPS debe tener acceso a los puertos publicados. Los cuatro servicios comparten `JWT_SECRETO` y los mismos PostgreSQL y Redis.
+
+En producción el arranque rechaza `MODO_MEMORIA=true`, credenciales de base de ejemplo, JWT de plantilla, CORS abierto, OTP local y OAuth simulado. El almacenamiento local usa volúmenes en Auth y Particulares. Si cambias `ALMACENAMIENTO_DIRECTORIO_LOCAL`, monta el volumen en esa ruta. Las URLs de archivos deben apuntar a una capa de descarga autorizada de tu hosting si esos archivos se van a consultar. No publiques los volúmenes de certificados o carnets como un directorio estático abierto.
 
 ## Ejecución de pruebas
 
@@ -71,3 +99,11 @@ cd backend && ./.venv/bin/pytest -v
 cd backend
 .\.venv\Scripts\pytest.exe -v
 ```
+
+## Proveedores externos para el piloto
+
+- **OSRM:** usa `RUTEO_MOTOR=osrm` y `RUTEO_URL_BASE` con la URL del motor. El grafo debe cubrir las rutas que se probarán. Cuando el motor no encuentra vías cercanas, se usa el respaldo si `RUTEO_USAR_FALLBACK_LOCAL=true`.
+- **Wompi:** usa las cuatro credenciales Sandbox de la plantilla. Registra en el panel de Wompi la URL HTTPS pública de `/empresas/webhooks/wompi` y verifica una transacción de prueba y su evento.
+- **Gemini:** configura `GEMINI_API_KEY` y un `GEMINI_MODELO` disponible en tu proyecto. Para verificar Gemini, comprueba una respuesta directa del proveedor, ya que el adaptador también puede responder con contexto local.
+- **Google y Apple:** configura `OAUTH_GOOGLE_CLIENT_ID` y `OAUTH_APPLE_CLIENT_ID` con las audiencias de los ID tokens que solicita la app. Activa la verificación de firmas con `OAUTH_MODO_PRUEBAS=false`. Verifica el inicio de sesión desde el cliente que emite esos tokens.
+- **OTP por correo:** configura `OTP_MODO_ENTREGA=smtp` y completa las variables `SMTP_*` con un remitente autorizado. Usuario y contraseña deben ir juntos o ambos vacíos si el relay permite entrega sin autenticación. El TLS y la validación del certificado son obligatorios. `SMTP_SEGURIDAD=starttls` suele usar el puerto 587 y `tls` el 465. Verifica la recepción en un buzón de prueba controlado por el equipo.
