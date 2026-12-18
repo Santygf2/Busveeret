@@ -27,7 +27,7 @@ void main() {
     );
     // En pruebas no hay plugin nativo de video: tras agotar el tiempo de espera
     // de respaldo, la bienvenida revela dinámicamente el título y los botones.
-    await tester.pump(const Duration(milliseconds: 3100));
+    await tester.pump(const Duration(milliseconds: 8100));
     await tester.pump(const Duration(milliseconds: 1400));
 
     expect(find.text('Ubica. Sigue. Viaja.'), findsOneWidget);
