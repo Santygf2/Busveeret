@@ -33,11 +33,6 @@ class PantallaBienvenidaBusveeret extends StatefulWidget {
 
 class _PantallaBienvenidaBusveeretState
     extends State<PantallaBienvenidaBusveeret> with TickerProviderStateMixin {
-  static const List<String> _rutasVideoRespaldo = [
-    'assets/video/intro_busveeret.mp4',
-    'assets/video/bus_intro.mp4',
-  ];
-
   VideoPlayerController? _controladorVideo;
   Timer? _temporizadorRespaldoVideo;
   bool _videoListo = false;
@@ -220,52 +215,46 @@ class _PantallaBienvenidaBusveeretState
     }
   }
 
-  /// Reproduce el video de entrada **una sola vez** (sin bucle), quedando
-  /// nítido en su fotograma final al terminar para mostrar la bienvenida.
+  /// Reproduce únicamente el video configurado (`assets/video/Busveeret_intro.mp4`)
+  /// **una sola vez** (sin bucle), quedando nítido en su fotograma final al
+  /// terminar para revelar la bienvenida.
   Future<void> _inicializarVideoUnaVez() async {
-    final candidatos = <String>[
-      widget.rutaVideo,
-      ..._rutasVideoRespaldo.where((ruta) => ruta != widget.rutaVideo),
-    ];
-
-    for (final ruta in candidatos) {
-      VideoPlayerController? candidato;
-      try {
-        candidato = VideoPlayerController.asset(ruta);
-        await candidato.initialize().timeout(const Duration(seconds: 2));
-        if (!mounted) {
-          await candidato.dispose();
-          return;
-        }
-        await candidato.setLooping(false);
-        await candidato.setVolume(0);
-        candidato.addListener(_alActualizarVideo);
-        setState(() {
-          _controladorVideo = candidato;
-          _videoListo = true;
-        });
-        await candidato.play();
-
-        final duracion = candidato.value.duration;
-        if (duracion > Duration.zero) {
-          _temporizadorRespaldoVideo?.cancel();
-          _temporizadorRespaldoVideo = Timer(
-            duracion + const Duration(milliseconds: 350),
-            _revelarContenidoBienvenida,
-          );
-        } else {
-          _revelarContenidoBienvenida();
-        }
+    VideoPlayerController? candidato;
+    try {
+      candidato = VideoPlayerController.asset(widget.rutaVideo);
+      await candidato.initialize().timeout(const Duration(seconds: 3));
+      if (!mounted) {
+        unawaited(candidato.dispose().catchError((_) {}));
         return;
-      } catch (_) {
-        if (candidato != null) {
-          unawaited(candidato.dispose().catchError((_) {}));
-        }
+      }
+      await candidato.setLooping(false);
+      await candidato.setVolume(0);
+      candidato.addListener(_alActualizarVideo);
+      setState(() {
+        _controladorVideo = candidato;
+        _videoListo = true;
+      });
+      await candidato.play();
+
+      final duracion = candidato.value.duration;
+      if (duracion > Duration.zero) {
+        _temporizadorRespaldoVideo?.cancel();
+        _temporizadorRespaldoVideo = Timer(
+          duracion + const Duration(milliseconds: 350),
+          _revelarContenidoBienvenida,
+        );
+      } else {
+        _revelarContenidoBienvenida();
+      }
+      return;
+    } catch (_) {
+      if (candidato != null) {
+        unawaited(candidato.dispose().catchError((_) {}));
       }
     }
 
-    // Si ningún video estuvo disponible (por ejemplo en pruebas o sin códec),
-    // muestra el contenido inmediatamente sobre el fondo bokeh.
+    // Si el video no pudo inicializarse (por ejemplo en pruebas), muestra el
+    // contenido inmediatamente sobre el fondo bokeh sin recurrir a otro video.
     _revelarContenidoBienvenida();
   }
 

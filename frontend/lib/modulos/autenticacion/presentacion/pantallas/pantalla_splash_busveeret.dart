@@ -53,7 +53,7 @@ class _PantallaSplashBusveeretState extends State<PantallaSplashBusveeret>
   Future<void> _iniciarVideo() async {
     try {
       final controlador = VideoPlayerController.asset(
-        'assets/video/bus_intro.mp4',
+        'assets/video/Busveeret_intro.mp4',
       );
       _controladorVideo = controlador;
       await controlador.initialize();
