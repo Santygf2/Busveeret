@@ -44,7 +44,9 @@ final proveedorEnrutadorApp = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: RutasApp.registroPasajero,
-        builder: (context, state) => const PantallaRegistroPasajero(),
+        pageBuilder: (context, state) => const NoTransitionPage(
+          child: PantallaRegistroPasajero(),
+        ),
       ),
       GoRoute(
         path: RutasApp.accesoConductorBus,

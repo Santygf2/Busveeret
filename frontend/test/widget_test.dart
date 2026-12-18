@@ -46,6 +46,8 @@ void main() {
 
     await tester.ensureVisible(find.text('Pasajero'));
     await tester.tap(find.text('Pasajero'));
+    // Avanza los 48 fotogramas de transición continua (`pasajeros_registro.mp4`)
+    await tester.pump(const Duration(milliseconds: 2900));
     await tester.pumpAndSettle();
 
     expect(find.text('Crea tu cuenta'), findsOneWidget);
