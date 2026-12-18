@@ -11,8 +11,8 @@
 - [x] 2.4 Implementar solicitud, aceptación con descuento atómico de cupos, rechazo, cancelación y descenso con liberación atómica.
 
 ## 3. Infraestructura y Adaptadores
-- [x] 3.1 Crear índices MongoDB (`2dsphere` en `rutas_particulares.geometria` y `ubicacion_actual`, índices en `reservas_particulares`).
-- [x] 3.2 Implementar repositorio MongoDB con transacciones/operaciones atómicas (`find_one_and_update`) para cupos.
+- [x] 3.1 Crear índices GiST de PostGIS en `rutas_particulares.geometria` y `ubicacion_actual`, e índices de consulta en `reservas_particulares`.
+- [x] 3.2 Implementar repositorio PostgreSQL con actualizaciones condicionales y transacciones para cupos.
 - [x] 3.3 Exponer endpoints REST y WebSocket (`/mascotas`, `/particulares/rutas`, `/particulares/reservas`).
 
 ## 4. Flutter UI
@@ -23,3 +23,4 @@
 ## 5. Verificación
 - [x] 5.1 Pruebas de concurrencia simulando solicitudes simultáneas sobre el último cupo disponible para garantizar cero overbooking.
 - [x] 5.2 Pruebas de filtrado por política de mascotas y flujo completo en curso y programado.
+- [x] 5.3 Verificar en Supabase que solo se acepta una de dos reservas por el último cupo y que se restituye al cancelar. Probar la búsqueda HTTP de Flutter y la compatibilidad con los parámetros originales.

@@ -9,7 +9,7 @@ Personas con vehículo propio (carro o buseta particular) realizan trayectos dia
 - Implementar el **Registro de Mascota** del pasajero (especie, raza, tamaño, peso y foto del carnet de vacunas), obligatorio para solicitar viajes particulares con mascota.
 - Implementar la vista de **Conductor Particular** (habilitada tras aprobación de certificados por SuperAdmin): creación e inicio de rutas **en curso** o **programadas** con hora de salida, origen/destino, precio individual por pasajero, capacidad máxima y reglas de admisión de mascotas (sí/no, especie, tamaño máximo).
 - Implementar la vista de **Pasajero (Particular)**: búsqueda por destino, cantidad de personas y si lleva mascota; visualización en tiempo real de particulares en ruta o programados que cubren el destino; ficha del vehículo (placa, nombre y foto del conductor, precio, ETA) y solicitud de cupos.
-- Implementar aceptación/rechazo de solicitudes por el conductor con **descuento y liberación atómica de cupos** en MongoDB sin exceder la capacidad del vehículo.
+- Implementar aceptación/rechazo de solicitudes por el conductor con **descuento y liberación atómica de cupos** en Supabase (PostgreSQL + PostGIS) sin exceder la capacidad del vehículo.
 
 ### Alcance y Exclusiones
 - **En alcance:** Viajes particulares en curso e inmediatos, rutas programadas futuras, registro de mascotas del pasajero y gestión atómica de cupos. Pago acordado/en efectivo directo con el conductor.
@@ -27,5 +27,5 @@ Personas con vehículo propio (carro o buseta particular) realizan trayectos dia
 
 ## Impact
 
-- Añade microservicio de viajes particulares en FastAPI con transacciones atómicas en MongoDB para evitar sobreventa de cupos (`cupos_disponibles`).
+- Añade microservicio de viajes particulares en FastAPI con transacciones atómicas en Supabase (PostgreSQL + PostGIS) para evitar sobreventa de cupos (`cupos_disponibles`).
 - Conecta con `autenticacion-multirol` (alternancia de perfil Pasajero <-> Conductor Particular) y `superadmin-aprobaciones` (estado `aprobado` requerido para conducir).

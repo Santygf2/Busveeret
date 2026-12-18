@@ -25,7 +25,7 @@ El módulo Particular permite a conductores aprobados por SuperAdmin compartir t
    - `vehiculos_particulares`: `id`, `conductor_id`, `placa`, `tipo_vehiculo`, `capacidad_total`, `foto_url`, `estado_aprobacion`; FK al usuario conductor e índice único de placa.
    - `rutas_particulares`: `id`, `conductor_id`, `vehiculo_id`, `tipo` (`en_curso` | `programada`), `hora_salida`, `geometria geography(LineString, 4326)`, `ubicacion_actual geography(Point, 4326)`, `precio_individual_cop`, `capacidad_total`, `cupos_disponibles`, `politica_mascotas`; FKs y GIST para geometría y ubicación.
    - `reservas_particulares`: `id`, `ruta_id`, `pasajero_id`, `cantidad_personas`, `lleva_mascota`, `mascota_id`, `estado`; FKs e índices por ruta, pasajero y estado.
-   - La búsqueda de proximidad usa `ST_DWithin`. Los adaptadores de `infraestructura/` convierten geometrías con `ST_GeomFromGeoJSON`/`ST_AsGeoJSON`, SRID 4326 y coordenadas `[longitud, latitud]`, preservando exactamente los contratos HTTP y WebSocket existentes.
+   - La búsqueda de proximidad usa `ST_DWithin`. Los adaptadores de `infraestructura/` convierten geometrías con `ST_GeomFromGeoJSON`/`ST_AsGeoJSON`, SRID 4326 y coordenadas `[longitud, latitud]`, preservando los contratos HTTP y WebSocket existentes. La búsqueda conserva `destino_lat` y `destino_lon` en OpenAPI y acepta además `lat_destino` y `lon_destino` para Flutter. Si llegan ambos formatos, prevalecen los nombres originales.
 
 ## Risks / Trade-offs
 
