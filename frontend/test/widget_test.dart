@@ -25,7 +25,12 @@ void main() {
         child: const AplicacionBusveeret(),
       ),
     );
-    await tester.pump(const Duration(milliseconds: 1300));
+    // En pruebas no hay plugin nativo de video: tras agotar el tiempo de espera
+    // de respaldo, la bienvenida revela dinámicamente el título y los botones.
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 2100));
+    }
+    await tester.pump(const Duration(milliseconds: 1400));
 
     expect(find.text('Ubica. Sigue. Viaja.'), findsOneWidget);
     expect(find.text('Usuario'), findsOneWidget);
