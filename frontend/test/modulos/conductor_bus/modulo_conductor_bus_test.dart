@@ -1,0 +1,304 @@
+import 'package:busveeret_app/app/rutas/rutas_app.dart';
+import 'package:busveeret_app/app/tema/tema_busveeret.dart';
+import 'package:busveeret_app/modulos/autenticacion/datos/repositorio_autenticacion.dart';
+import 'package:busveeret_app/modulos/autenticacion/estado/controlador_sesion.dart';
+import 'package:busveeret_app/modulos/conductor_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
+import 'package:busveeret_app/modulos/conductor_bus/rutas_conductor_bus.dart';
+import 'package:busveeret_app/modulos/flota_bus/datos/repositorio_flota_bus.dart';
+import 'package:busveeret_app/modulos/reportes_ia/datos/repositorio_reportes_ia.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Pruebas del módulo **Conductor Bus** (acceso a cabina y operación de ruta).
+///
+/// Todas corren en modo simulado: no necesitan PostgreSQL, Redis ni backend.
+void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  /// Overrides comunes con repositorios simulados sin retardo.
+  List<Override> crearOverridesSimulados({
+    RepositorioFlotaBusSimulado? repositorioFlota,
+  }) =>
+      [
+        proveedorRepositorioAutenticacion.overrideWithValue(
+          RepositorioAutenticacionSimulado(retardoSimulado: Duration.zero),
+        ),
+        proveedorRepositorioFlotaBus.overrideWithValue(
+          repositorioFlota ??
+              RepositorioFlotaBusSimulado(retardoSimulado: Duration.zero),
+        ),
+        proveedorRepositorioReportesIa.overrideWithValue(
+          RepositorioReportesIaSimulado(retardoSimulado: Duration.zero),
+        ),
+      ];
+
+  group('Acceso a cabina (cédula + código de empresa)', () {
+    /// Monta solo las rutas del módulo Conductor Bus, más una ruta de pasajero
+    /// de relleno, para probar `rutas_conductor_bus.dart` de forma aislada.
+    Future<void> montarAcceso(WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final enrutador = GoRouter(
+        initialLocation: RutasApp.accesoConductorBus,
+        routes: [
+          ...rutasModuloConductorBus(),
+          GoRoute(
+            path: RutasApp.panelPasajero,
+            builder: (_, _) => const Scaffold(body: Text('Panel pasajero')),
+          ),
+          GoRoute(
+            path: RutasApp.acceso,
+            builder: (_, _) => const Scaffold(body: Text('Acceso general')),
+          ),
+        ],
+      );
+      addTearDown(enrutador.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: crearOverridesSimulados(),
+          child: MaterialApp.router(routerConfig: enrutador),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> ingresar(
+      WidgetTester tester, {
+      required String cedula,
+      required String codigoEmpresa,
+    }) async {
+      final campos = find.byType(TextFormField);
+      await tester.enterText(campos.at(0), cedula);
+      await tester.enterText(campos.at(1), codigoEmpresa);
+      await tester.ensureVisible(find.text('Ingresar a cabina'));
+      await tester.tap(find.text('Ingresar a cabina'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('muestra el formulario de acceso a cabina', (tester) async {
+      await montarAcceso(tester);
+
+      expect(find.text('Acceso a cabina'), findsOneWidget);
+      expect(find.text('Número de cédula'), findsOneWidget);
+      expect(find.text('Código único de empresa'), findsOneWidget);
+      expect(find.text('Ingresar a cabina'), findsOneWidget);
+    });
+
+    testWidgets('valida campos vacíos sin llamar al backend', (tester) async {
+      await montarAcceso(tester);
+
+      await ingresar(tester, cedula: '', codigoEmpresa: '');
+
+      expect(find.text('Ingresa tu número de cédula.'), findsOneWidget);
+      expect(
+        find.text('Ingresa el código único que te entregó tu empresa.'),
+        findsOneWidget,
+      );
+      expect(find.text('Cabina de turno'), findsNothing);
+    });
+
+    testWidgets('rechaza una cédula con menos de 6 dígitos', (tester) async {
+      await montarAcceso(tester);
+
+      await ingresar(tester, cedula: '123', codigoEmpresa: 'BUS-A1B2C3');
+
+      expect(
+        find.text('La cédula debe tener entre 6 y 10 dígitos.'),
+        findsOneWidget,
+      );
+      expect(find.text('Cabina de turno'), findsNothing);
+    });
+
+    testWidgets('muestra error si la cédula y el código no coinciden',
+        (tester) async {
+      await montarAcceso(tester);
+
+      await ingresar(tester, cedula: '1111111111', codigoEmpresa: 'BUS-A1B2C3');
+
+      expect(
+        find.text(
+          'No encontramos un conductor con esa cédula y código de empresa.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Cabina de turno'), findsNothing);
+    });
+
+    testWidgets('bloquea el acceso si la suscripción de la empresa no está activa',
+        (tester) async {
+      await montarAcceso(tester);
+
+      await ingresar(tester, cedula: '1098765432', codigoEmpresa: 'BUS-PAGO01');
+
+      expect(
+        find.textContaining('La suscripción de tu empresa no está activa'),
+        findsOneWidget,
+      );
+      expect(find.text('Cabina de turno'), findsNothing);
+    });
+
+    testWidgets('con credenciales válidas entra a la cabina del conductor',
+        (tester) async {
+      await montarAcceso(tester);
+
+      await ingresar(tester, cedula: '1020304050', codigoEmpresa: 'BUS-A1B2C3');
+
+      expect(find.text('Cabina de turno'), findsOneWidget);
+      expect(find.text('En espera'), findsOneWidget);
+    });
+  });
+
+  group('Cabina de turno (inicio, telemetría, anomalías y cierre)', () {
+    Future<void> montarCabina(
+      WidgetTester tester, {
+      required DateTime ahora,
+      RepositorioFlotaBusSimulado? repositorioFlota,
+    }) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: crearOverridesSimulados(
+            repositorioFlota: repositorioFlota,
+          ),
+          child: MaterialApp(
+            theme: TemaBusveeret.cabinaOscura,
+            home: PantallaConductorBus(relojActual: () => ahora),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tocar(WidgetTester tester, String texto) async {
+      await tester.ensureVisible(find.text(texto));
+      await tester.tap(find.text(texto));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('lista las rutas asignadas de la empresa', (tester) async {
+      await montarCabina(tester, ahora: DateTime(2026, 12, 17, 10, 0));
+
+      expect(find.text('Selecciona tu ruta asignada'), findsOneWidget);
+      expect(find.text('Ruta E21 - Norte Sur'), findsOneWidget);
+    });
+
+    testWidgets('bloquea el inicio antes de los 10 minutos previos al turno',
+        (tester) async {
+      // El conductor simulado tiene turno 05:00–22:00: a las 04:30 es muy temprano.
+      await montarCabina(tester, ahora: DateTime(2026, 12, 17, 4, 30));
+
+      expect(find.text('Inicio bloqueado por horario'), findsOneWidget);
+      expect(
+        find.textContaining('permite iniciar solo desde 10 minutos antes'),
+        findsOneWidget,
+      );
+
+      await tocar(tester, 'Iniciar ruta');
+      expect(find.text('Ruta en curso'), findsNothing);
+    });
+
+    testWidgets('permite iniciar dentro del margen de 10 minutos',
+        (tester) async {
+      // 04:52 está dentro del margen de 10 min antes del turno de las 05:00.
+      await montarCabina(tester, ahora: DateTime(2026, 12, 17, 4, 52));
+
+      expect(find.text('Horario autorizado'), findsOneWidget);
+    });
+
+    testWidgets('bloquea el inicio si no alcanza a terminar antes del fin del turno',
+        (tester) async {
+      // A las 21:40 una ruta de 45 min terminaría después de las 22:00.
+      await montarCabina(tester, ahora: DateTime(2026, 12, 17, 21, 40));
+
+      expect(find.text('Inicio bloqueado por horario'), findsOneWidget);
+      expect(find.textContaining('No alcanzas a terminar'), findsOneWidget);
+    });
+
+    testWidgets('bloquea el inicio si el turno ya terminó', (tester) async {
+      await montarCabina(tester, ahora: DateTime(2026, 12, 17, 23, 0));
+
+      expect(find.text('Inicio bloqueado por horario'), findsOneWidget);
+      expect(find.textContaining('ya finalizó'), findsOneWidget);
+    });
+
+    testWidgets('inicia ruta, emite pulsos GPS y finaliza el recorrido',
+        (tester) async {
+      final repositorio =
+          RepositorioFlotaBusSimulado(retardoSimulado: Duration.zero);
+      await montarCabina(
+        tester,
+        ahora: DateTime(2026, 12, 17, 10, 0),
+        repositorioFlota: repositorio,
+      );
+
+      await tocar(tester, 'Iniciar ruta');
+
+      expect(find.text('Ruta en curso'), findsOneWidget);
+      expect(find.text('Transmitiendo GPS'), findsOneWidget);
+      expect(await repositorio.obtenerViajeActivoConductor(), isNotNull);
+
+      final viajeInicial = await repositorio.obtenerViajeActivoConductor();
+      await tocar(tester, 'Emitir pulso GPS ahora');
+      final viajeTrasPulso = await repositorio.obtenerViajeActivoConductor();
+      expect(viajeTrasPulso!.latitud, isNot(viajeInicial!.latitud));
+
+      await tocar(tester, 'Finalizar ruta');
+
+      expect(find.text('Cabina de turno'), findsOneWidget);
+      expect(find.text('En espera'), findsOneWidget);
+      expect(find.text('Ruta finalizada. Difusión GPS detenida.'), findsOneWidget);
+      expect(await repositorio.obtenerViajeActivoConductor(), isNull);
+    });
+
+    testWidgets('reporta una anomalía en ruta y confirma la publicación',
+        (tester) async {
+      await montarCabina(tester, ahora: DateTime(2026, 12, 17, 10, 0));
+
+      await tocar(tester, 'Iniciar ruta');
+      await tocar(tester, 'Reportar anomalía en ruta');
+
+      expect(find.text('Reportar anomalía en ruta'), findsNWidgets(2));
+      await tocar(tester, 'Trancón fuerte');
+
+      expect(
+        find.text('Anomalía publicada de inmediato: Trancón fuerte.'),
+        findsOneWidget,
+      );
+      expect(find.text('Ruta en curso'), findsOneWidget);
+    });
+
+    testWidgets('recupera el viaje en curso al volver a abrir la cabina',
+        (tester) async {
+      final repositorio =
+          RepositorioFlotaBusSimulado(retardoSimulado: Duration.zero);
+      await repositorio.iniciarViajeConductor(
+        rutaId: 'ruta-e21',
+        latitudInicial: 3.4850,
+        longitudInicial: -76.5120,
+        turnosConductor: await repositorio.obtenerTurnosConductorActual(
+          '1020304050',
+        ),
+        ahora: DateTime(2026, 12, 17, 10, 0),
+      );
+
+      await montarCabina(
+        tester,
+        ahora: DateTime(2026, 12, 17, 10, 5),
+        repositorioFlota: repositorio,
+      );
+
+      expect(find.text('Ruta en curso'), findsOneWidget);
+      expect(find.text('Transmitiendo GPS'), findsOneWidget);
+    });
+  });
+}
