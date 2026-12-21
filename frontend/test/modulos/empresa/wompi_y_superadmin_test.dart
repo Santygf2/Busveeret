@@ -27,6 +27,37 @@ Widget _construirAppPruebas() {
   );
 }
 
+/// Recorre los 3 pasos del registro de empresa (Empresa, Contacto, Acceso).
+Future<void> _completarRegistroEmpresa(
+  WidgetTester tester, {
+  required String nit,
+}) async {
+  Future<void> continuar(String etiqueta) async {
+    await tester.ensureVisible(find.text(etiqueta));
+    await tester.tap(find.text(etiqueta));
+    await tester.pumpAndSettle();
+  }
+
+  var campos = find.byType(TextFormField);
+  await tester.enterText(campos.at(0), 'Rutas Andinas S.A.S.');
+  await tester.enterText(campos.at(1), nit);
+  await continuar('Continuar');
+
+  campos = find.byType(TextFormField);
+  await tester.enterText(
+    campos.at(0),
+    'contacto${nit.replaceAll('-', '')}@rutasandinas.co',
+  );
+  await tester.enterText(campos.at(1), '+573009998877');
+  await tester.enterText(campos.at(2), 'Av. Boyacá # 80-15, Bogotá');
+  await continuar('Continuar');
+
+  campos = find.byType(TextFormField);
+  await tester.enterText(campos.at(0), 'AndinaSegura2026!');
+  await tester.enterText(campos.at(1), 'AndinaSegura2026!');
+  await continuar('Registrar empresa');
+}
+
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -46,18 +77,7 @@ void main() {
         await tester.tap(find.text('Registrar empresa'));
         await tester.pumpAndSettle();
 
-        final campos = find.byType(TextFormField);
-        await tester.enterText(campos.at(0), 'Rutas Andinas S.A.S.');
-        await tester.enterText(campos.at(1), '901555666-2');
-        await tester.enterText(campos.at(2), 'contacto@rutasandinas.co');
-        await tester.enterText(campos.at(3), '+573009998877');
-        await tester.enterText(campos.at(4), 'Av. Boyacá # 80-15, Bogotá');
-        await tester.enterText(campos.at(5), 'AndinaSegura2026!');
-        await tester.enterText(campos.at(6), 'AndinaSegura2026!');
-
-        await tester.ensureVisible(find.text('Registrar empresa'));
-        await tester.tap(find.text('Registrar empresa'));
-        await tester.pumpAndSettle();
+        await _completarRegistroEmpresa(tester, nit: '901555666-2');
 
         expect(find.text('Activa tu suscripción con Wompi'), findsOneWidget);
         expect(find.text('Rutas Andinas S.A.S.'), findsOneWidget);
@@ -68,13 +88,64 @@ void main() {
 
         expect(find.text('Checkout Wompi generado'), findsOneWidget);
 
-        await tester
-            .ensureVisible(find.text('Confirmar pago aprobado (Sandbox)'));
+        await tester.ensureVisible(
+          find.text('Confirmar pago aprobado (Sandbox)'),
+        );
         await tester.tap(find.text('Confirmar pago aprobado (Sandbox)'));
         await tester.pumpAndSettle();
 
         expect(find.text('Suscripción empresarial activa'), findsOneWidget);
         expect(find.text('Ir al panel empresarial'), findsOneWidget);
+      },
+    );
+
+    testWidgets('muestra el pago rechazado por Wompi y permite reintentarlo', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_construirAppPruebas());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Empresa'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Registrar empresa'));
+      await tester.tap(find.text('Registrar empresa'));
+      await tester.pumpAndSettle();
+
+      await _completarRegistroEmpresa(tester, nit: '901777888-1');
+
+      await tester.ensureVisible(find.text('Pagar con Wompi'));
+      await tester.tap(find.text('Pagar con Wompi'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Simular pago rechazado (Sandbox)'));
+      await tester.tap(find.text('Simular pago rechazado (Sandbox)'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Wompi rechazó el pago'), findsOneWidget);
+      expect(find.text('Rechazada'), findsOneWidget);
+      expect(find.text('Reintentar pago con Wompi'), findsOneWidget);
+    });
+
+    testWidgets(
+      'muestra el NIT duplicado debajo de su campo en el primer paso',
+      (tester) async {
+        await tester.pumpWidget(_construirAppPruebas());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Empresa'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Registrar empresa'));
+        await tester.tap(find.text('Registrar empresa'));
+        await tester.pumpAndSettle();
+
+        // 900123456-7 ya existe en el repositorio simulado.
+        await _completarRegistroEmpresa(tester, nit: '900123456-7');
+
+        expect(
+          find.text('Ese NIT ya está registrado en Busveeret.'),
+          findsOneWidget,
+        );
+        expect(find.text('Continuar'), findsOneWidget);
       },
     );
 
@@ -120,7 +191,9 @@ void main() {
           campoMotivo,
           'Documentación operativa vencida tras auditoría.',
         );
-        await tester.tap(find.widgetWithText(FilledButton, 'Suspender empresa'));
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Suspender empresa'),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('Empresa suspendida'), findsOneWidget);

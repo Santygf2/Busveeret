@@ -16,6 +16,11 @@ import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../../autenticacion/modelos/modelos_autenticacion.dart';
 import '../../datos/repositorio_empresas.dart';
 import '../../modelos/modelos_wompi.dart';
+import '../widgets/aviso_empresa.dart';
+import '../widgets/letrero_codigo_empresa.dart';
+import '../widgets/movimiento_empresa.dart';
+import '../widgets/progreso_suscripcion.dart';
+import '../widgets/recibo_plan_wompi.dart';
 
 /// Pantalla de compra y suscripción Wompi (COP) para Empresas de Bus.
 class PantallaPagoWompiEmpresa extends ConsumerStatefulWidget {
@@ -44,7 +49,7 @@ class _PantallaPagoWompiEmpresaState
 
   Future<void> _cargarEstadoEmpresa() async {
     setState(() {
-      _cargando = true;
+      _cargando = _detalle == null;
       _error = null;
     });
 
@@ -78,10 +83,7 @@ class _PantallaPagoWompiEmpresaState
     try {
       final checkout = await ref
           .read(proveedorRepositorioEmpresas)
-          .iniciarCheckoutWompi(
-            empresa: empresa,
-            montoCop: _tarifaMensualCop,
-          );
+          .iniciarCheckoutWompi(empresa: empresa, montoCop: _tarifaMensualCop);
       final detalle = await ref
           .read(proveedorRepositorioEmpresas)
           .obtenerMiEmpresa(empresaFallback: empresa);
@@ -100,7 +102,7 @@ class _PantallaPagoWompiEmpresaState
     }
   }
 
-  Future<void> _simularAprobacionWompi() async {
+  Future<void> _simularRespuestaWompi({required bool aprobada}) async {
     final referencia = _checkoutActivo?.referenciaPago;
     if (referencia == null) return;
 
@@ -110,22 +112,27 @@ class _PantallaPagoWompiEmpresaState
     });
 
     try {
-      final detalle = await ref
-          .read(proveedorRepositorioEmpresas)
-          .simularConfirmacionWompi(referenciaPago: referencia);
+      final repositorio = ref.read(proveedorRepositorioEmpresas);
+      final detalle = aprobada
+          ? await repositorio.simularConfirmacionWompi(
+              referenciaPago: referencia,
+            )
+          : await repositorio.simularRechazoWompi(referenciaPago: referencia);
       if (!mounted) return;
       ref.read(proveedorSesion.notifier).actualizarEmpresa(detalle.empresa);
       setState(() {
         _detalle = detalle;
         _checkoutActivo = null;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Suscripción Wompi activada. Ya puedes operar tu flota de buses.',
+      if (aprobada) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Suscripción Wompi activada. Ya puedes operar tu flota de buses.',
+            ),
           ),
-        ),
-      );
+        );
+      }
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
       setState(() => _error = e.mensaje);
@@ -134,6 +141,18 @@ class _PantallaPagoWompiEmpresaState
         setState(() => _procesandoPago = false);
       }
     }
+  }
+
+  void _copiarCodigo(String codigo) {
+    Clipboard.setData(ClipboardData(text: codigo));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Código de empresa copiado.')));
+  }
+
+  Future<void> _cerrarSesion() async {
+    await ref.read(proveedorSesion.notifier).cerrarSesion();
+    if (mounted) context.go(RutasApp.acceso);
   }
 
   TonoInsigniaEstado _tonoEstado(EstadoSuscripcionEmpresa estado) {
@@ -148,13 +167,24 @@ class _PantallaPagoWompiEmpresaState
     }
   }
 
+  EtapaPagoEmpresa _etapa(bool estaActiva, List<SuscripcionResumen> lista) {
+    if (estaActiva) return EtapaPagoEmpresa.activa;
+    if (_checkoutActivo != null) return EtapaPagoEmpresa.enProceso;
+    if (lista.isNotEmpty && lista.first.estado == 'rechazada') {
+      return EtapaPagoEmpresa.rechazado;
+    }
+    return EtapaPagoEmpresa.sinPagar;
+  }
+
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final empresa = _detalle?.empresa ?? ref.watch(proveedorSesion)?.empresa;
-    final suscripciones = _detalle?.suscripciones ?? const <SuscripcionResumen>[];
+    final suscripciones =
+        _detalle?.suscripciones ?? const <SuscripcionResumen>[];
     final estaActiva =
         empresa?.estadoSuscripcion == EstadoSuscripcionEmpresa.activa;
+    final etapa = _etapa(estaActiva, suscripciones);
 
     return Scaffold(
       body: SafeArea(
@@ -162,7 +192,7 @@ class _PantallaPagoWompiEmpresaState
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+              padding: const EdgeInsets.fromLTRB(24, 22, 24, 28),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -185,164 +215,55 @@ class _PantallaPagoWompiEmpresaState
                   Text(
                     estaActiva
                         ? 'Tu empresa y tus conductores de bus ya tienen acceso habilitado.'
-                        : 'Completa el pago en pesos colombianos (COP) para habilitar el panel de flota y el acceso de tus conductores.',
+                        : 'Un pago mensual habilita el panel de flota y el acceso de tus conductores.',
                     style: tema.textTheme.bodyLarge?.copyWith(
                       color: tema.textTheme.bodyMedium?.color,
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  if (_cargando) ...[
+                  const SizedBox(height: 22),
+                  ProgresoSuscripcion(etapa: etapa),
+                  const SizedBox(height: 24),
+                  if (_cargando)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 28),
                       child: Center(child: CircularProgressIndicator()),
-                    ),
-                  ] else if (empresa != null) ...[
-                    const Divider(),
-                    const SizedBox(height: 18),
+                    )
+                  else if (empresa != null) ...[
                     Text(empresa.razonSocial, style: tema.textTheme.titleLarge),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       'NIT ${empresa.nit}',
                       style: TipografiaBusveeret.credencialTabular(
-                        color: ColoresBusveeret.tintaSecundaria,
+                        color: ColoresBusveeret.tintaClaraSecundaria,
                         tamano: 15,
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: tema.colorScheme.surface,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: tema.colorScheme.outline),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Código único de empresa',
-                                  style: tema.textTheme.bodyMedium,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  empresa.codigoEmpresa,
-                                  style: TipografiaBusveeret.credencialTabular(
-                                    color: tema.colorScheme.primary,
-                                    tamano: 24,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              Clipboard.setData(
-                                ClipboardData(text: empresa.codigoEmpresa),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Código de empresa copiado.'),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.copy_rounded, size: 17),
-                            label: const Text('Copiar'),
-                          ),
-                        ],
-                      ),
+                    const SizedBox(height: 14),
+                    LetreroCodigoEmpresa(
+                      codigo: empresa.codigoEmpresa,
+                      encendido: estaActiva,
+                      alCopiar: () => _copiarCodigo(empresa.codigoEmpresa),
                     ),
                     const SizedBox(height: 18),
                     if (_error != null) ...[
-                      Text(
-                        _error!,
-                        style: tema.textTheme.bodyMedium?.copyWith(
-                          color: ColoresBusveeret.alertaRoja,
-                        ),
-                      ),
+                      AvisoEmpresa(texto: _error!),
                       const SizedBox(height: 14),
                     ],
-                    if (estaActiva) ...[
-                      BotonAccionBusveeret(
-                        etiqueta: 'Ir al panel empresarial',
-                        icono: Icons.dashboard_outlined,
-                        alPresionar: () => context.go(RutasApp.panelEmpresa),
-                      ),
-                    ] else ...[
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: tema.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: tema.colorScheme.outline),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Plan mensual flota Busveeret',
-                              style: tema.textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              ValidadoresFormulario.formatearCop(
-                                _tarifaMensualCop,
-                              ),
-                              style: TipografiaBusveeret.credencialTabular(
-                                color: tema.colorScheme.onSurface,
-                                tamano: 28,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Incluye panel de flota, código único para conductores y telemetría GTFS-RT. Pago seguro procesado por Wompi Colombia.',
-                              style: tema.textTheme.bodyMedium,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      if (_checkoutActivo == null) ...[
-                        BotonAccionBusveeret(
-                          etiqueta: 'Pagar con Wompi',
-                          icono: Icons.payments_outlined,
-                          cargando: _procesandoPago,
-                          alPresionar: _iniciarCheckout,
-                        ),
-                      ] else ...[
-                        _ResumenCheckoutWompi(checkout: _checkoutActivo!),
-                        const SizedBox(height: 14),
-                        if (ConfiguracionEntorno.usarModoSimulado) ...[
-                          BotonAccionBusveeret(
-                            etiqueta: 'Confirmar pago aprobado (Sandbox)',
-                            icono: Icons.verified_outlined,
-                            cargando: _procesandoPago,
-                            alPresionar: _simularAprobacionWompi,
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        BotonAccionBusveeret(
-                          etiqueta: 'Verificar estado de pago',
-                          variante: VarianteBotonBusveeret.secundario,
-                          cargando: _procesandoPago,
-                          alPresionar: _cargarEstadoEmpresa,
-                        ),
-                      ],
-                    ],
+                    if (estaActiva)
+                      ..._construirActiva(empresa)
+                    else
+                      ..._construirPendiente(etapa),
                     if (suscripciones.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      const Divider(),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 28),
                       Text(
-                        'Historial de transacciones Wompi',
+                        'Historial de pagos',
                         style: tema.textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 6),
                       for (var i = 0; i < suscripciones.length; i++) ...[
                         _FilaSuscripcion(suscripcion: suscripciones[i]),
-                        if (i < suscripciones.length - 1) const Divider(),
+                        if (i < suscripciones.length - 1)
+                          const Divider(height: 1),
                       ],
                     ],
                   ],
@@ -351,12 +272,7 @@ class _PantallaPagoWompiEmpresaState
                     etiqueta: 'Cerrar sesión',
                     variante: VarianteBotonBusveeret.secundario,
                     icono: Icons.logout_rounded,
-                    alPresionar: () async {
-                      await ref.read(proveedorSesion.notifier).cerrarSesion();
-                      if (context.mounted) {
-                        context.go(RutasApp.acceso);
-                      }
-                    },
+                    alPresionar: _cerrarSesion,
                   ),
                 ],
               ),
@@ -366,7 +282,102 @@ class _PantallaPagoWompiEmpresaState
       ),
     );
   }
+
+  List<Widget> _construirActiva(EmpresaResumen empresa) {
+    final tema = Theme.of(context);
+    final vigencia = empresa.suscripcionVigenteHasta;
+    return [
+      if (vigencia != null) ...[
+        Row(
+          children: [
+            const Icon(
+              Icons.event_available_rounded,
+              size: 18,
+              color: ColoresBusveeret.operacionVerde,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Vigente hasta el ${_formatearFecha(vigencia)}',
+                style: tema.textTheme.bodyMedium,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+      ],
+      PresionableEmpresa(
+        child: BotonAccionBusveeret(
+          etiqueta: 'Ir al panel empresarial',
+          icono: Icons.dashboard_outlined,
+          alPresionar: () => context.go(RutasApp.panelEmpresa),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _construirPendiente(EtapaPagoEmpresa etapa) {
+    final checkout = _checkoutActivo;
+    return [
+      if (etapa == EtapaPagoEmpresa.rechazado) ...[
+        const AvisoEmpresa(
+          texto: 'Wompi rechazó el pago. Revisa los datos del medio de pago o usa otro, y vuelve a intentarlo.',
+        ),
+        const SizedBox(height: 14),
+      ],
+      const ReciboPlanWompi(montoCop: _tarifaMensualCop),
+      const SizedBox(height: 16),
+      if (checkout == null)
+        PresionableEmpresa(
+          child: BotonAccionBusveeret(
+            etiqueta: etapa == EtapaPagoEmpresa.rechazado
+                ? 'Reintentar pago con Wompi'
+                : 'Pagar con Wompi',
+            icono: Icons.payments_outlined,
+            cargando: _procesandoPago,
+            alPresionar: _iniciarCheckout,
+          ),
+        )
+      else ...[
+        _ResumenCheckoutWompi(checkout: checkout),
+        const SizedBox(height: 14),
+        if (ConfiguracionEntorno.usarModoSimulado) ...[
+          _PanelSandbox(
+            procesando: _procesandoPago,
+            alAprobar: () => _simularRespuestaWompi(aprobada: true),
+            alRechazar: () => _simularRespuestaWompi(aprobada: false),
+          ),
+          const SizedBox(height: 10),
+        ],
+        BotonAccionBusveeret(
+          etiqueta: 'Verificar estado de pago',
+          variante: VarianteBotonBusveeret.secundario,
+          icono: Icons.refresh_rounded,
+          cargando: _procesandoPago,
+          alPresionar: _cargarEstadoEmpresa,
+        ),
+      ],
+    ];
+  }
 }
+
+const List<String> _meses = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+String _formatearFecha(DateTime fecha) =>
+    '${fecha.day} de ${_meses[fecha.month - 1]} de ${fecha.year}';
 
 class _ResumenCheckoutWompi extends StatelessWidget {
   const _ResumenCheckoutWompi({required this.checkout});
@@ -379,35 +390,95 @@ class _ResumenCheckoutWompi extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: ColoresBusveeret.rutaCianFondo,
+        color: ColoresBusveeret.turnoAmbarFondo,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: ColoresBusveeret.rutaCian.withValues(alpha: 0.35),
+          color: ColoresBusveeret.turnoAmbar.withValues(alpha: 0.35),
         ),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Checkout Wompi generado', style: tema.textTheme.titleMedium),
-          const SizedBox(height: 6),
-          Text(
-            'Referencia: ${checkout.referenciaPago}',
-            style: TipografiaBusveeret.credencialTabular(
-              color: tema.colorScheme.onSurface,
-              tamano: 15,
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(
+              Icons.hourglass_top_rounded,
+              size: 19,
+              color: ColoresBusveeret.turnoAmbar,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Monto: ${ValidadoresFormulario.formatearCop(checkout.montoCop)}',
-            style: tema.textTheme.bodyMedium,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Checkout Wompi generado',
+                  style: tema.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Esperando la confirmación de Wompi por ${ValidadoresFormulario.formatearCop(checkout.montoCop)}.',
+                  style: tema.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  checkout.referenciaPago,
+                  style: TipografiaBusveeret.credencialTabular(
+                    color: tema.colorScheme.onSurface,
+                    tamano: 14,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'URL de pasarela: ${checkout.urlCheckout}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: tema.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
+        ],
+      ),
+    );
+  }
+}
+
+/// Controles solo visibles en modo simulado para probar las respuestas de Wompi.
+class _PanelSandbox extends StatelessWidget {
+  const _PanelSandbox({
+    required this.procesando,
+    required this.alAprobar,
+    required this.alRechazar,
+  });
+
+  final bool procesando;
+  final VoidCallback alAprobar;
+  final VoidCallback alRechazar;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tema.colorScheme.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Modo de pruebas Sandbox', style: tema.textTheme.labelMedium),
+          const SizedBox(height: 10),
+          PresionableEmpresa(
+            child: BotonAccionBusveeret(
+              etiqueta: 'Confirmar pago aprobado (Sandbox)',
+              icono: Icons.verified_outlined,
+              cargando: procesando,
+              alPresionar: alAprobar,
+            ),
+          ),
+          const SizedBox(height: 8),
+          BotonAccionBusveeret(
+            etiqueta: 'Simular pago rechazado (Sandbox)',
+            variante: VarianteBotonBusveeret.secundario,
+            icono: Icons.block_rounded,
+            cargando: procesando,
+            alPresionar: alRechazar,
           ),
         ],
       ),
@@ -423,9 +494,13 @@ class _FilaSuscripcion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final aprobada = suscripcion.estado == 'aprobada';
+    final (texto, tono) = switch (suscripcion.estado) {
+      'aprobada' => ('Aprobada', TonoInsigniaEstado.activo),
+      'rechazada' => ('Rechazada', TonoInsigniaEstado.alerta),
+      _ => ('Pendiente', TonoInsigniaEstado.pendiente),
+    };
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
           Expanded(
@@ -434,9 +509,10 @@ class _FilaSuscripcion extends StatelessWidget {
               children: [
                 Text(
                   suscripcion.referenciaPago,
+                  overflow: TextOverflow.ellipsis,
                   style: TipografiaBusveeret.credencialTabular(
                     color: tema.colorScheme.onSurface,
-                    tamano: 15,
+                    tamano: 14,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -447,12 +523,8 @@ class _FilaSuscripcion extends StatelessWidget {
               ],
             ),
           ),
-          InsigniaEstado(
-            texto: aprobada ? 'Aprobada' : 'Pendiente',
-            tono: aprobada
-                ? TonoInsigniaEstado.activo
-                : TonoInsigniaEstado.pendiente,
-          ),
+          const SizedBox(width: 10),
+          InsigniaEstado(texto: texto, tono: tono),
         ],
       ),
     );
