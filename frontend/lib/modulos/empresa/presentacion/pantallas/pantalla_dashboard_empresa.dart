@@ -12,12 +12,13 @@ import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../../flota_bus/datos/repositorio_flota_bus.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
+import '../../datos/repositorio_conductores_empresa.dart';
 import '../secciones/seccion_conductores.dart';
 import '../secciones/seccion_mapa_vivo.dart';
 import '../secciones/seccion_rutas.dart';
 import '../widgets/dialogo_nueva_ruta.dart';
-import '../widgets/dialogo_nuevo_conductor.dart';
 import '../widgets/franja_contadores_flota.dart';
+import '../widgets/hoja_conductor.dart';
 
 enum _SeccionEmpresa { mapaVivo, conductores, rutas }
 
@@ -52,13 +53,17 @@ class _PantallaDashboardEmpresaState
 
   Future<void> _cargarTodo() async {
     setState(() {
-      _cargando = true;
+      // Solo la primera carga muestra el indicador: las recargas conservan
+      // la búsqueda y los filtros de la sección abierta.
+      _cargando = _tablero == null;
       _error = null;
     });
     try {
       final repo = ref.read(proveedorRepositorioFlotaBus);
       final tablero = await repo.obtenerTableroFlota();
-      final conductores = await repo.listarConductores();
+      final conductores = await ref
+          .read(proveedorRepositorioConductoresEmpresa)
+          .listar();
       final rutas = await repo.listarRutas();
       if (!mounted) return;
       setState(() {
@@ -76,53 +81,79 @@ class _PantallaDashboardEmpresaState
     }
   }
 
-  Future<void> _abrirDialogoNuevoConductor() async {
-    final datos = await showDialog<DatosNuevoConductor>(
-      context: context,
-      builder: (_) => const DialogoNuevoConductor(),
-    );
-    if (datos == null) return;
-
-    setState(() {
-      _procesando = true;
-      _error = null;
-    });
-    try {
-      await ref
-          .read(proveedorRepositorioFlotaBus)
-          .crearConductor(
-            cedula: datos.cedula,
-            nombre: datos.nombre,
-            horariosTurno: [
-              TurnoHorario(horaInicio: datos.inicio, horaFin: datos.fin),
-            ],
-            rutaHabitualId: _rutas.isNotEmpty ? _rutas.first.id : null,
-          );
-      await _cargarTodo();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Conductor ${datos.nombre} registrado.')),
-      );
-    } on ExcepcionApi catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.mensaje);
-    } finally {
-      if (mounted) {
-        setState(() => _procesando = false);
-      }
-    }
+  void _avisar(String mensaje, {SnackBarAction? accion}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(mensaje), action: accion));
   }
 
-  Future<void> _desactivarConductor(ConductorBus conductor) async {
+  Future<void> _abrirHojaConductor([ConductorBus? conductor]) async {
+    final repo = ref.read(proveedorRepositorioConductoresEmpresa);
+    String? nombreGuardado;
+    final guardado = await HojaConductor.mostrar(
+      context,
+      conductor: conductor,
+      rutas: _rutas,
+      alGuardar: (datos) async {
+        if (conductor == null) {
+          await repo.crear(
+            cedula: datos.cedula,
+            nombre: datos.nombre,
+            turnos: datos.turnos,
+            rutaHabitualId: datos.rutaHabitualId,
+          );
+        } else {
+          await repo.actualizar(
+            conductor: conductor,
+            nombre: datos.nombre,
+            turnos: datos.turnos,
+            rutaHabitualId: datos.rutaHabitualId,
+          );
+        }
+        nombreGuardado = datos.nombre;
+      },
+    );
+    if (guardado != true || !mounted) return;
+    await _cargarTodo();
+    if (!mounted) return;
+    _avisar(
+      conductor == null
+          ? 'Conductor $nombreGuardado registrado.'
+          : 'Cambios de $nombreGuardado guardados.',
+    );
+  }
+
+  Future<void> _cambiarEstadoConductor(
+    ConductorBus conductor, {
+    required bool activar,
+    bool ofrecerDeshacer = true,
+  }) async {
     setState(() {
       _procesando = true;
       _error = null;
     });
     try {
-      await ref
-          .read(proveedorRepositorioFlotaBus)
-          .desactivarConductor(conductor.id);
+      final repo = ref.read(proveedorRepositorioConductoresEmpresa);
+      final actualizado = activar
+          ? await repo.reactivar(conductor)
+          : await repo.desactivar(conductor);
       await _cargarTodo();
+      if (!mounted) return;
+      _avisar(
+        activar
+            ? '${conductor.nombre} puede volver a iniciar rutas.'
+            : '${conductor.nombre} ya no puede iniciar rutas.',
+        accion: ofrecerDeshacer
+            ? SnackBarAction(
+                label: 'Deshacer',
+                onPressed: () => _cambiarEstadoConductor(
+                  actualizado,
+                  activar: !activar,
+                  ofrecerDeshacer: false,
+                ),
+              )
+            : null,
+      );
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
       setState(() => _error = e.mensaje);
@@ -310,9 +341,14 @@ class _PantallaDashboardEmpresaState
                       ),
                       _SeccionEmpresa.conductores => SeccionConductores(
                         conductores: _conductores,
+                        rutas: _rutas,
                         procesando: _procesando,
-                        alRegistrar: _abrirDialogoNuevoConductor,
-                        alDesactivar: _desactivarConductor,
+                        alRegistrar: _abrirHojaConductor,
+                        alEditar: _abrirHojaConductor,
+                        alDesactivar: (c) =>
+                            _cambiarEstadoConductor(c, activar: false),
+                        alReactivar: (c) =>
+                            _cambiarEstadoConductor(c, activar: true),
                       ),
                       _SeccionEmpresa.rutas => SeccionRutas(
                         rutas: _rutas,
