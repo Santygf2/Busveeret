@@ -36,6 +36,8 @@ enum _TipoTransicionBienvenida {
   ninguna,
   pasajero,
   conductorBus,
+  conductorParticular,
+  empresa,
 }
 
 class _PantallaBienvenidaBusveeretState
@@ -48,6 +50,10 @@ class _PantallaBienvenidaBusveeretState
         return 'assets/imagenes/transicion_pasajero';
       case _TipoTransicionBienvenida.conductorBus:
         return 'assets/imagenes/transicion_conductor_bus';
+      case _TipoTransicionBienvenida.conductorParticular:
+        return 'assets/imagenes/transicion_conductor_particular';
+      case _TipoTransicionBienvenida.empresa:
+        return 'assets/imagenes/transicion_empresa';
       case _TipoTransicionBienvenida.ninguna:
         return 'assets/imagenes/transicion_pasajero';
     }
@@ -91,7 +97,6 @@ class _PantallaBienvenidaBusveeretState
   late final Animation<Offset> _desplazamientoBotonEmpresa;
   late final Animation<double> _escalaBotonEmpresa;
   late final Animation<double> _opacidadPie;
-  late final Animation<Offset> _desplazamientoPie;
 
   @override
   void initState() {
@@ -194,15 +199,6 @@ class _PantallaBienvenidaBusveeretState
       parent: _controladorEntrada,
       curve: const Interval(0.68, 1.0, curve: Curves.easeOut),
     );
-    _desplazamientoPie = Tween<Offset>(
-      begin: const Offset(0, 0.20),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controladorEntrada,
-        curve: const Interval(0.68, 1.0, curve: Curves.easeOutCubic),
-      ),
-    );
 
     _controladorPulso = AnimationController(
       vsync: this,
@@ -219,6 +215,10 @@ class _PantallaBienvenidaBusveeretState
               context.go(RutasApp.registroPasajero);
             case _TipoTransicionBienvenida.conductorBus:
               context.go(RutasApp.accesoConductorBus);
+            case _TipoTransicionBienvenida.conductorParticular:
+              context.go(RutasApp.registroConductorParticular);
+            case _TipoTransicionBienvenida.empresa:
+              context.go(RutasApp.registroEmpresa);
             case _TipoTransicionBienvenida.ninguna:
               break;
           }
@@ -232,17 +232,28 @@ class _PantallaBienvenidaBusveeretState
     }
   }
 
-  /// Precarga en segundo plano los fotogramas WebP de las transiciones
-  /// (`pasajeros_registro.mp4` y `conductor_bus_registro.mp4`) para que la
-  /// cámara continúe sin pausa ni parpadeo al elegir el perfil.
+  /// Precarga en segundo plano los fotogramas WebP de las 4 transiciones
+  /// (`pasajeros_registro.mp4`, `conductor_bus_registro.mp4`,
+  /// `conductor_particular_registro.mp4` y `empresa_registro.mp4`).
+  /// Prioriza `frame_00` y `frame_47` para garantizar un enlace sin cortes ni
+  /// parpadeos al iniciar y al aterrizar en el formulario.
   void _precargarTransiciones() {
     if (_transicionesPrecargadas || !mounted) return;
     _transicionesPrecargadas = true;
-    for (final tipo in const [
+    const tipos = [
       _TipoTransicionBienvenida.pasajero,
       _TipoTransicionBienvenida.conductorBus,
-    ]) {
-      for (var i = 0; i < _totalFotogramasTransicion; i++) {
+      _TipoTransicionBienvenida.conductorParticular,
+      _TipoTransicionBienvenida.empresa,
+    ];
+    for (final tipo in tipos) {
+      for (final extremo in const [0, _totalFotogramasTransicion - 1]) {
+        final proveedor = AssetImage(_rutaFotogramaTransicion(tipo, extremo));
+        unawaited(precacheImage(proveedor, context).catchError((_) {}));
+      }
+    }
+    for (final tipo in tipos) {
+      for (var i = 1; i < _totalFotogramasTransicion - 1; i++) {
         final proveedor = AssetImage(_rutaFotogramaTransicion(tipo, i));
         unawaited(precacheImage(proveedor, context).catchError((_) {}));
       }
@@ -382,8 +393,9 @@ class _PantallaBienvenidaBusveeretState
             AnimatedBuilder(
               animation: _controladorTransicion,
               builder: (_, _) {
-                final indice = (_controladorTransicion.value *
-                        (_totalFotogramasTransicion - 1))
+                final progreso = const Cubic(0.12, 0.0, 0.82, 1.0)
+                    .transform(_controladorTransicion.value);
+                final indice = (progreso * (_totalFotogramasTransicion - 1))
                     .round()
                     .clamp(0, _totalFotogramasTransicion - 1);
                 return Image.asset(
@@ -669,8 +681,9 @@ class _PantallaBienvenidaBusveeretState
                                                         .conductorBus,
                                                   ),
                                                   alElegirConductorParticular:
-                                                      () => context.go(
-                                                    RutasApp.acceso,
+                                                      () => _iniciarTransicion(
+                                                    _TipoTransicionBienvenida
+                                                        .conductorParticular,
                                                   ),
                                                   alElegirPasajero: () =>
                                                       _iniciarTransicion(
@@ -726,75 +739,11 @@ class _PantallaBienvenidaBusveeretState
                                                             etiqueta: 'Empresa',
                                                             esPrimario: false,
                                                             alPresionar: () =>
-                                                                context.go(
-                                                              RutasApp
-                                                                  .accesoEmpresa,
+                                                                _iniciarTransicion(
+                                                              _TipoTransicionBienvenida
+                                                                  .empresa,
                                                             ),
                                                           ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(
-                                                      height: 18,
-                                                    ),
-                                                    FadeTransition(
-                                                      opacity: _opacidadPie,
-                                                      child: SlideTransition(
-                                                        position:
-                                                            _desplazamientoPie,
-                                                        child: Wrap(
-                                                          alignment:
-                                                              WrapAlignment
-                                                                  .center,
-                                                          crossAxisAlignment:
-                                                              WrapCrossAlignment
-                                                                  .center,
-                                                          children: [
-                                                            Text(
-                                                              '¿Ya tienes cuenta? ',
-                                                              style: GoogleFonts
-                                                                  .barlow(
-                                                                color:
-                                                                    const Color(
-                                                                  0xFFCBD5E1,
-                                                                ),
-                                                                fontSize: 13.5,
-                                                              ),
-                                                            ),
-                                                            GestureDetector(
-                                                              onTap: () =>
-                                                                  context.go(
-                                                                RutasApp.acceso,
-                                                              ),
-                                                              behavior:
-                                                                  HitTestBehavior
-                                                                      .opaque,
-                                                              child: Padding(
-                                                                padding:
-                                                                    const EdgeInsets
-                                                                        .symmetric(
-                                                                  vertical: 4,
-                                                                  horizontal: 2,
-                                                                ),
-                                                                child: Text(
-                                                                  'Inicia sesión',
-                                                                  style:
-                                                                      GoogleFonts
-                                                                          .barlow(
-                                                                    color:
-                                                                        const Color(
-                                                                      0xFF4BA3FF,
-                                                                    ),
-                                                                    fontSize:
-                                                                        13.5,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w700,
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ],
                                                         ),
                                                       ),
                                                     ),

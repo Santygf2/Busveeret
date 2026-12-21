@@ -36,6 +36,7 @@ class _PantallaAccesoConductorBusState
   late final Animation<double> _opacidadVeloYBarra;
   late final Animation<double> _opacidadTarjeta;
   late final Animation<Offset> _desplazamientoTarjeta;
+  late final Animation<double> _escalaTarjeta;
 
   bool _cargando = false;
   String? _errorFormulario;
@@ -45,23 +46,32 @@ class _PantallaAccesoConductorBusState
     super.initState();
     _controladorEntrada = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1050),
+      duration: const Duration(milliseconds: 1150),
     );
     _opacidadVeloYBarra = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: const Interval(0.0, 0.36, curve: Curves.easeOut),
+      curve: const Interval(0.0, 0.40, curve: Curves.easeOut),
     );
     _opacidadTarjeta = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: const Interval(0.08, 0.48, curve: Curves.easeOut),
+      curve: const Interval(0.10, 0.56, curve: Curves.easeOutCubic),
     );
     _desplazamientoTarjeta = Tween<Offset>(
-      begin: const Offset(0, 0.05),
+      begin: const Offset(0, 0.10),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _controladorEntrada,
-        curve: const Interval(0.08, 0.54, curve: Curves.easeOutQuart),
+        curve: const Interval(0.10, 0.62, curve: Curves.easeOutQuart),
+      ),
+    );
+    _escalaTarjeta = Tween<double>(
+      begin: 0.96,
+      end: 1.0,
+    ).animate(
+      CurvedAnimation(
+        parent: _controladorEntrada,
+        curve: const Interval(0.10, 0.60, curve: Curves.easeOutCubic),
       ),
     );
     _controladorEntrada.forward();
@@ -259,7 +269,9 @@ class _PantallaAccesoConductorBusState
                                   opacity: _opacidadTarjeta,
                                   child: SlideTransition(
                                     position: _desplazamientoTarjeta,
-                                    child: ClipRRect(
+                                    child: ScaleTransition(
+                                      scale: _escalaTarjeta,
+                                      child: ClipRRect(
                                       borderRadius: BorderRadius.circular(24),
                                       child: BackdropFilter(
                                         filter: ImageFilter.blur(
@@ -489,6 +501,7 @@ class _PantallaAccesoConductorBusState
                                     ),
                                   ),
                                 ),
+                              ),
                               ],
                             ),
                           ),

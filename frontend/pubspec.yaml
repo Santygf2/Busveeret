@@ -70,6 +70,8 @@ flutter:
     - assets/imagenes/logo_fotogramas/
     - assets/imagenes/transicion_pasajero/
     - assets/imagenes/transicion_conductor_bus/
+    - assets/imagenes/transicion_conductor_particular/
+    - assets/imagenes/transicion_empresa/
     - assets/video/
 
   # To add assets to your application, add an assets section, like this:

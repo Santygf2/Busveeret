@@ -1,5 +1,4 @@
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../app/rutas/rutas_app.dart';
 import 'presentacion/pantallas/pantalla_acceso_conductor_bus.dart';
@@ -12,18 +11,9 @@ import 'presentacion/pantallas/pantalla_conductor_bus.dart';
 List<RouteBase> rutasModuloConductorBus() => [
       GoRoute(
         path: RutasApp.accesoConductorBus,
-        pageBuilder: (context, state) => CustomTransitionPage<void>(
+        pageBuilder: (context, state) => NoTransitionPage<void>(
           key: state.pageKey,
-          transitionDuration: const Duration(milliseconds: 220),
-          reverseTransitionDuration: const Duration(milliseconds: 220),
           child: const PantallaAccesoConductorBus(),
-          transitionsBuilder: (_, animacion, _, child) => FadeTransition(
-            opacity: CurvedAnimation(
-              parent: animacion,
-              curve: Curves.easeOut,
-            ),
-            child: child,
-          ),
         ),
       ),
       GoRoute(
