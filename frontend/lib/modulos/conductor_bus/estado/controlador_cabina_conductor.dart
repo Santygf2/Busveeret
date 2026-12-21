@@ -1,0 +1,236 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../nucleo/red/cliente_api.dart';
+import '../../autenticacion/estado/controlador_sesion.dart';
+import '../../flota_bus/datos/repositorio_flota_bus.dart';
+import '../../flota_bus/modelos/modelos_flota_bus.dart';
+import '../../reportes_ia/datos/repositorio_reportes_ia.dart';
+import '../../reportes_ia/modelos/modelos_reportes_ia.dart';
+
+/// Marcador interno para distinguir "no cambiar" de "poner en null" en [EstadoCabinaConductor.copiarCon].
+const Object _sinCambio = Object();
+
+/// Estado inmutable de la Cabina del Conductor de Bus.
+class EstadoCabinaConductor {
+  const EstadoCabinaConductor({
+    this.rutas = const [],
+    this.turnos = const [],
+    this.rutaSeleccionadaId,
+    this.viajeActivo,
+    this.ultimaAnomaliaReportada,
+    this.pulsosEnviados = 0,
+    this.cargando = true,
+    this.procesando = false,
+    this.error,
+  });
+
+  final List<RutaBus> rutas;
+  final List<TurnoHorario> turnos;
+  final String? rutaSeleccionadaId;
+  final ViajeBusActivo? viajeActivo;
+  final ReporteIncidente? ultimaAnomaliaReportada;
+  final int pulsosEnviados;
+  final bool cargando;
+  final bool procesando;
+  final String? error;
+
+  /// `true` mientras el conductor tiene una ruta en curso.
+  bool get enRuta => viajeActivo != null;
+
+  /// Ruta elegida en el selector (o la del viaje en curso).
+  RutaBus? get rutaSeleccionada {
+    if (rutaSeleccionadaId == null) return null;
+    final coincidencia = rutas.where((r) => r.id == rutaSeleccionadaId);
+    return coincidencia.isEmpty ? null : coincidencia.first;
+  }
+
+  /// Evalúa la regla de turno (10 min antes y fin antes del turno) para la ruta elegida.
+  ResultadoValidacionTurno? validarTurno(DateTime ahora) {
+    final ruta = rutaSeleccionada;
+    if (ruta == null) return null;
+    return ValidadorTurnoConductor.evaluar(
+      turnos: turnos,
+      duracionEstimadaMin: ruta.duracionEstimadaMin,
+      ahora: ahora,
+    );
+  }
+
+  EstadoCabinaConductor copiarCon({
+    List<RutaBus>? rutas,
+    List<TurnoHorario>? turnos,
+    Object? rutaSeleccionadaId = _sinCambio,
+    Object? viajeActivo = _sinCambio,
+    Object? ultimaAnomaliaReportada = _sinCambio,
+    int? pulsosEnviados,
+    bool? cargando,
+    bool? procesando,
+    Object? error = _sinCambio,
+  }) {
+    return EstadoCabinaConductor(
+      rutas: rutas ?? this.rutas,
+      turnos: turnos ?? this.turnos,
+      rutaSeleccionadaId: identical(rutaSeleccionadaId, _sinCambio)
+          ? this.rutaSeleccionadaId
+          : rutaSeleccionadaId as String?,
+      viajeActivo: identical(viajeActivo, _sinCambio)
+          ? this.viajeActivo
+          : viajeActivo as ViajeBusActivo?,
+      ultimaAnomaliaReportada: identical(ultimaAnomaliaReportada, _sinCambio)
+          ? this.ultimaAnomaliaReportada
+          : ultimaAnomaliaReportada as ReporteIncidente?,
+      pulsosEnviados: pulsosEnviados ?? this.pulsosEnviados,
+      cargando: cargando ?? this.cargando,
+      procesando: procesando ?? this.procesando,
+      error: identical(error, _sinCambio) ? this.error : error as String?,
+    );
+  }
+}
+
+/// Lógica de la Cabina del Conductor de Bus (Tarea 4.4), separada de la pantalla.
+///
+/// Carga rutas, turnos y viaje en curso; inicia la ruta, emite telemetría GPS,
+/// reporta anomalías y finaliza el recorrido usando los repositorios compartidos.
+class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
+  @override
+  EstadoCabinaConductor build() {
+    // La carga se agenda fuera de `build` para no modificar el estado mientras se construye.
+    Future.microtask(cargarCabina);
+    return const EstadoCabinaConductor();
+  }
+
+  RepositorioFlotaBus get _repositorioFlota =>
+      ref.read(proveedorRepositorioFlotaBus);
+
+  /// Carga rutas de la empresa, turnos del conductor y su viaje activo (si existe).
+  Future<void> cargarCabina() async {
+    if (!ref.mounted) return;
+    state = state.copiarCon(cargando: true, error: null);
+
+    try {
+      final cedula =
+          ref.read(proveedorSesion)?.conductorBus?.cedula ?? '1020304050';
+      final rutas = await _repositorioFlota.listarRutas();
+      final turnos = await _repositorioFlota.obtenerTurnosConductorActual(cedula);
+      final viaje = await _repositorioFlota.obtenerViajeActivoConductor();
+      if (!ref.mounted) return;
+      state = state.copiarCon(
+        rutas: rutas,
+        turnos: turnos,
+        viajeActivo: viaje,
+        rutaSeleccionadaId:
+            viaje?.rutaId ?? (rutas.isNotEmpty ? rutas.first.id : null),
+      );
+    } on ExcepcionApi catch (e) {
+      if (!ref.mounted) return;
+      state = state.copiarCon(error: e.mensaje);
+    } finally {
+      if (ref.mounted) {
+        state = state.copiarCon(cargando: false);
+      }
+    }
+  }
+
+  /// Cambia la ruta elegida en el selector.
+  void seleccionarRuta(String rutaId) {
+    state = state.copiarCon(rutaSeleccionadaId: rutaId);
+  }
+
+  /// Inicia la ruta seleccionada validando el turno en el momento [ahora].
+  Future<void> iniciarRuta({required DateTime ahora}) async {
+    final ruta = state.rutaSeleccionada;
+    if (ruta == null) return;
+
+    final puntoInicio = ruta.geometriaVigente.isNotEmpty
+        ? ruta.geometriaVigente.first
+        : const CoordenadaGeo(latitud: 3.4516, longitud: -76.5320);
+
+    await _ejecutarOperacion(() async {
+      final viaje = await _repositorioFlota.iniciarViajeConductor(
+        rutaId: ruta.id,
+        latitudInicial: puntoInicio.latitud,
+        longitudInicial: puntoInicio.longitud,
+        turnosConductor: state.turnos,
+        ahora: ahora,
+      );
+      if (!ref.mounted) return;
+      state = state.copiarCon(viajeActivo: viaje, pulsosEnviados: 1);
+    });
+  }
+
+  /// Envía un pulso de telemetría GPS del viaje en curso.
+  ///
+  /// Por ahora desplaza la posición con valores fijos de prueba; el GPS real
+  /// del dispositivo queda pendiente (requiere coordinar paquetes y permisos).
+  Future<void> emitirPulsoGps() async {
+    final actual = state.viajeActivo;
+    if (actual == null) return;
+
+    await _ejecutarOperacion(() async {
+      final viaje = await _repositorioFlota.enviarTelemetriaConductor(
+        latitud: actual.latitud - 0.0022,
+        longitud: actual.longitud - 0.0008,
+        velocidadKmh: 31.5,
+        rumboGrados: 185.0,
+      );
+      if (!ref.mounted) return;
+      state = state.copiarCon(
+        viajeActivo: viaje,
+        pulsosEnviados: state.pulsosEnviados + 1,
+      );
+    });
+  }
+
+  /// Publica una anomalía del conductor. Retorna `true` si se publicó.
+  Future<bool> reportarAnomalia(TipoIncidenteConductor tipo) async {
+    final viaje = state.viajeActivo;
+    if (viaje == null) return false;
+
+    return _ejecutarOperacion(() async {
+      final reporte = await ref
+          .read(proveedorRepositorioReportesIa)
+          .reportarAnomaliaConductor(
+            viajeBusId: viaje.id,
+            rutaId: viaje.rutaId,
+            tipo: tipo,
+            latitud: viaje.latitud,
+            longitud: viaje.longitud,
+          );
+      if (!ref.mounted) return;
+      state = state.copiarCon(ultimaAnomaliaReportada: reporte);
+    });
+  }
+
+  /// Finaliza la ruta en curso y detiene la difusión GPS. Retorna `true` si se cerró.
+  Future<bool> finalizarRuta() {
+    return _ejecutarOperacion(() async {
+      await _repositorioFlota.finalizarViajeConductor();
+      if (!ref.mounted) return;
+      state = state.copiarCon(viajeActivo: null, pulsosEnviados: 0);
+    });
+  }
+
+  /// Envuelve una operación con el indicador `procesando` y el manejo de [ExcepcionApi].
+  /// Retorna `true` si terminó sin errores.
+  Future<bool> _ejecutarOperacion(Future<void> Function() operacion) async {
+    state = state.copiarCon(procesando: true, error: null);
+    try {
+      await operacion();
+      return true;
+    } on ExcepcionApi catch (e) {
+      if (ref.mounted) {
+        state = state.copiarCon(error: e.mensaje);
+      }
+      return false;
+    } finally {
+      if (ref.mounted) {
+        state = state.copiarCon(procesando: false);
+      }
+    }
+  }
+}
+
+/// Proveedor de la Cabina del Conductor; se reinicia cada vez que se abre la pantalla.
+final proveedorCabinaConductor = NotifierProvider.autoDispose<
+    ControladorCabinaConductor, EstadoCabinaConductor>(
+  ControladorCabinaConductor.new,
+);
