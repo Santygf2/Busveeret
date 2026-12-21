@@ -19,7 +19,9 @@ class _DemoBarraNavegacionState extends State<_DemoBarraNavegacion> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Text('Apartado activo: ${destinosNavegacionPasajero[_indice].etiqueta}'),
+        child: Text(
+          'Apartado activo: ${destinosNavegacionPasajero[_indice].etiqueta}',
+        ),
       ),
       bottomNavigationBar: BarraNavegacionBusveeret(
         destinos: destinosNavegacionPasajero,
@@ -37,7 +39,7 @@ void main() {
 
   group('BarraNavegacionBusveeret', () {
     testWidgets(
-      'renderiza los 5 apartados de Pasajero y cambia de índice al tocar destinos cercanos y lejanos',
+      'renderiza los 4 apartados futuristas de Pasajero y cambia de índice al tocar destinos cercanos y lejanos',
       (tester) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -47,30 +49,29 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Verifica los 5 apartados principales
-        expect(find.text('Buses'), findsOneWidget);
-        expect(find.text('Particular'), findsOneWidget);
-        expect(find.text('Asistente IA'), findsOneWidget);
-        expect(find.text('Alertas'), findsOneWidget);
+        // Verifica los 4 apartados principales
+        expect(find.text('Transporte'), findsOneWidget);
+        expect(find.text('Social'), findsOneWidget);
+        expect(find.text('Ofertas'), findsOneWidget);
         expect(find.text('Perfil'), findsOneWidget);
-        expect(find.text('Apartado activo: Buses'), findsOneWidget);
+        expect(find.text('Apartado activo: Transporte'), findsOneWidget);
 
-        // Cambio a pestaña adyacente (Particular)
-        await tester.tap(find.text('Particular'));
-        await tester.pump(const Duration(milliseconds: 250));
+        // Cambio a pestaña adyacente (Social)
+        await tester.tap(find.text('Social'));
+        await tester.pump(const Duration(milliseconds: 260));
         await tester.pumpAndSettle();
-        expect(find.text('Apartado activo: Particular'), findsOneWidget);
+        expect(find.text('Apartado activo: Social'), findsOneWidget);
 
         // Cambio a pestaña lejana (Perfil)
         await tester.tap(find.text('Perfil'));
-        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pump(const Duration(milliseconds: 260));
         await tester.pumpAndSettle();
         expect(find.text('Apartado activo: Perfil'), findsOneWidget);
 
-        // Cambio al centro (Asistente IA)
-        await tester.tap(find.text('Asistente IA'));
+        // Cambio a Ofertas
+        await tester.tap(find.text('Ofertas'));
         await tester.pumpAndSettle();
-        expect(find.text('Apartado activo: Asistente IA'), findsOneWidget);
+        expect(find.text('Apartado activo: Ofertas'), findsOneWidget);
       },
     );
 
@@ -84,9 +85,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Alertas'));
+      await tester.tap(find.text('Ofertas'));
       await tester.pumpAndSettle();
-      expect(find.text('Apartado activo: Alertas'), findsOneWidget);
+      expect(find.text('Apartado activo: Ofertas'), findsOneWidget);
     });
   });
 }

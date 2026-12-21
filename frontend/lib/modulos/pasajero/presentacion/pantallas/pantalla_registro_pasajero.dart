@@ -29,6 +29,7 @@ class _PantallaRegistroPasajeroState
     with SingleTickerProviderStateMixin {
   final _llaveFormularioDatos = GlobalKey<FormState>();
   final _llaveFormularioOtp = GlobalKey<FormState>();
+  final _llaveFormularioLogin = GlobalKey<FormState>();
 
   final _nombreCtrl = TextEditingController();
   final _correoCtrl = TextEditingController();
@@ -39,7 +40,9 @@ class _PantallaRegistroPasajeroState
   late final Animation<double> _opacidadVeloYBarra;
   late final Animation<double> _opacidadTarjeta;
   late final Animation<Offset> _desplazamientoTarjeta;
+  late final Animation<double> _escalaTarjeta;
 
+  bool _modoIniciarSesion = false;
   bool _pasoVerificacion = false;
   bool _ocultarContrasena = true;
   bool _cargando = false;
@@ -52,23 +55,32 @@ class _PantallaRegistroPasajeroState
     super.initState();
     _controladorEntrada = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1050),
+      duration: const Duration(milliseconds: 1150),
     );
     _opacidadVeloYBarra = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: const Interval(0.0, 0.36, curve: Curves.easeOut),
+      curve: const Interval(0.0, 0.40, curve: Curves.easeOut),
     );
     _opacidadTarjeta = CurvedAnimation(
       parent: _controladorEntrada,
-      curve: const Interval(0.08, 0.48, curve: Curves.easeOut),
+      curve: const Interval(0.10, 0.56, curve: Curves.easeOutCubic),
     );
     _desplazamientoTarjeta = Tween<Offset>(
-      begin: const Offset(0, 0.05),
+      begin: const Offset(0, 0.10),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
         parent: _controladorEntrada,
-        curve: const Interval(0.08, 0.54, curve: Curves.easeOutQuart),
+        curve: const Interval(0.10, 0.62, curve: Curves.easeOutQuart),
+      ),
+    );
+    _escalaTarjeta = Tween<double>(
+      begin: 0.96,
+      end: 1.0,
+    ).animate(
+      CurvedAnimation(
+        parent: _controladorEntrada,
+        curve: const Interval(0.10, 0.60, curve: Curves.easeOutCubic),
       ),
     );
     _controladorEntrada.forward();
@@ -219,11 +231,54 @@ class _PantallaRegistroPasajeroState
     }
   }
 
+  Future<void> _iniciarSesionEnSitio() async {
+    if (!(_llaveFormularioLogin.currentState?.validate() ?? false)) return;
+
+    setState(() {
+      _cargando = true;
+      _errorFormulario = null;
+    });
+
+    try {
+      final sesion = await ref
+          .read(proveedorSesion.notifier)
+          .iniciarSesionCorreo(
+            correo: _correoCtrl.text,
+            contrasena: _contrasenaCtrl.text,
+          );
+      _navegarSegunSesion(sesion);
+    } on ExcepcionApi catch (e) {
+      if (!mounted) return;
+      setState(() => _errorFormulario = e.mensaje);
+    } finally {
+      if (mounted) {
+        setState(() => _cargando = false);
+      }
+    }
+  }
+
+  void _alternarModoAcceso() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _modoIniciarSesion = !_modoIniciarSesion;
+      _pasoVerificacion = false;
+      _errorFormulario = null;
+      _mensajeOtp = null;
+    });
+  }
+
   void _manejarVolver() {
     HapticFeedback.selectionClick();
     if (_pasoVerificacion) {
       setState(() {
         _pasoVerificacion = false;
+        _errorFormulario = null;
+      });
+      return;
+    }
+    if (_modoIniciarSesion) {
+      setState(() {
+        _modoIniciarSesion = false;
         _errorFormulario = null;
       });
       return;
@@ -358,143 +413,184 @@ class _PantallaRegistroPasajeroState
                                   opacity: _opacidadTarjeta,
                                   child: SlideTransition(
                                     position: _desplazamientoTarjeta,
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(24),
-                                      child: BackdropFilter(
-                                        filter: ImageFilter.blur(
-                                          sigmaX: 12,
-                                          sigmaY: 12,
-                                        ),
-                                        child: Container(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            22,
-                                            20,
-                                            22,
-                                            18,
+                                    child: ScaleTransition(
+                                      scale: _escalaTarjeta,
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(24),
+                                        child: BackdropFilter(
+                                          filter: ImageFilter.blur(
+                                            sigmaX: 12,
+                                            sigmaY: 12,
                                           ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF071528)
-                                      .withValues(alpha: 0.44),
-                                  borderRadius: BorderRadius.circular(24),
-                                  border: Border.all(
-                                    color: const Color(0xFFBCE3FF)
-                                        .withValues(alpha: 0.22),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    _envolverEntradaEscalonada(
-                                      inicio: 0.16,
-                                      fin: 0.54,
-                                      desplazamientoY: 0.08,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Text(
-                                            _pasoVerificacion
-                                                ? 'Verifica tu correo'
-                                                : 'Crea tu cuenta',
-                                            style: GoogleFonts.barlow(
-                                              color: Colors.white,
-                                              fontSize: 22,
-                                              fontWeight: FontWeight.w600,
-                                              height: 1.15,
-                                              letterSpacing: -0.2,
+                                          child: Container(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              22,
+                                              20,
+                                              22,
+                                              18,
                                             ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            _pasoVerificacion
-                                                ? 'Código enviado a ${ValidadoresFormulario.normalizarCorreo(_correoCtrl.text)}.'
-                                                : 'Solo lo esencial para ubicar buses y viajes.',
-                                            style: GoogleFonts.barlow(
-                                              color: const Color(0xFFCBD5E1)
-                                                  .withValues(alpha: 0.85),
-                                              fontSize: 13,
-                                              height: 1.35,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-
-                                    if (_errorFormulario != null) ...[
-                                      const SizedBox(height: 12),
-                                      _AvisoMinimalista(
-                                        mensaje: _errorFormulario!,
-                                        esError: true,
-                                      ),
-                                    ],
-
-                                    const SizedBox(height: 16),
-
-                                    AnimatedSwitcher(
-                                      duration:
-                                          const Duration(milliseconds: 240),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeInCubic,
-                                      child: _pasoVerificacion
-                                          ? _construirPasoOtp()
-                                          : _construirPasoDatos(),
-                                    ),
-
-                                    const SizedBox(height: 14),
-
-                                    _envolverEntradaEscalonada(
-                                      inicio: 0.70,
-                                      fin: 1.0,
-                                      desplazamientoY: 0.08,
-                                      child: Wrap(
-                                        alignment: WrapAlignment.center,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          Text(
-                                            '¿Ya tienes cuenta? ',
-                                            style: GoogleFonts.barlow(
-                                              color: const Color(0xFFCBD5E1)
-                                                  .withValues(alpha: 0.85),
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                          GestureDetector(
-                                            onTap: _cargando
-                                                ? null
-                                                : () =>
-                                                    context.go(RutasApp.acceso),
-                                            behavior: HitTestBehavior.opaque,
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                vertical: 4,
-                                                horizontal: 2,
-                                              ),
-                                              child: Text(
-                                                'Inicia sesión',
-                                                style: GoogleFonts.barlow(
-                                                  color:
-                                                      const Color(0xFF60A5FA),
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF071528)
+                                                    .withValues(alpha: 0.44),
+                                                borderRadius:
+                                                    BorderRadius.circular(24),
+                                                border: Border.all(
+                                                  color: const Color(0xFFBCE3FF)
+                                                      .withValues(alpha: 0.22),
+                                                  width: 1,
                                                 ),
                                               ),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  _envolverEntradaEscalonada(
+                                                    inicio: 0.16,
+                                                    fin: 0.54,
+                                                    desplazamientoY: 0.08,
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .stretch,
+                                                      children: [
+                                                        Text(
+                                                          _modoIniciarSesion
+                                                              ? 'Inicia sesión'
+                                                              : _pasoVerificacion
+                                                                  ? 'Verifica tu correo'
+                                                                  : 'Crea tu cuenta',
+                                                          style: GoogleFonts
+                                                              .barlow(
+                                                            color: Colors.white,
+                                                            fontSize: 22,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            height: 1.15,
+                                                            letterSpacing: -0.2,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          height: 4,
+                                                        ),
+                                                        Text(
+                                                          _modoIniciarSesion
+                                                              ? 'Ingresa con tu cuenta de pasajero.'
+                                                              : _pasoVerificacion
+                                                                  ? 'Código enviado a ${ValidadoresFormulario.normalizarCorreo(_correoCtrl.text)}.'
+                                                                  : 'Solo lo esencial para ubicar buses y viajes.',
+                                                          style: GoogleFonts
+                                                              .barlow(
+                                                            color: const Color(
+                                                              0xFFCBD5E1,
+                                                            ).withValues(
+                                                              alpha: 0.85,
+                                                            ),
+                                                            fontSize: 13,
+                                                            height: 1.35,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+
+                                                  if (_errorFormulario !=
+                                                      null) ...[
+                                                    const SizedBox(height: 12),
+                                                    _AvisoMinimalista(
+                                                      mensaje:
+                                                          _errorFormulario!,
+                                                      esError: true,
+                                                    ),
+                                                  ],
+
+                                                  const SizedBox(height: 16),
+
+                                                  AnimatedSwitcher(
+                                                    duration: const Duration(
+                                                      milliseconds: 280,
+                                                    ),
+                                                    switchInCurve:
+                                                        Curves.easeOutCubic,
+                                                    switchOutCurve:
+                                                        Curves.easeInCubic,
+                                                    child: _modoIniciarSesion
+                                                        ? _construirPasoInicioSesion()
+                                                        : _pasoVerificacion
+                                                            ? _construirPasoOtp()
+                                                            : _construirPasoDatos(),
+                                                  ),
+
+                                                  const SizedBox(height: 14),
+
+                                                  _envolverEntradaEscalonada(
+                                                    inicio: 0.70,
+                                                    fin: 1.0,
+                                                    desplazamientoY: 0.08,
+                                                    child: Wrap(
+                                                      alignment:
+                                                          WrapAlignment.center,
+                                                      crossAxisAlignment:
+                                                          WrapCrossAlignment
+                                                              .center,
+                                                      children: [
+                                                        Text(
+                                                          _modoIniciarSesion
+                                                              ? '¿Aún no tienes cuenta? '
+                                                              : '¿Ya tienes cuenta? ',
+                                                          style: GoogleFonts
+                                                              .barlow(
+                                                            color: const Color(
+                                                              0xFFCBD5E1,
+                                                            ).withValues(
+                                                              alpha: 0.85,
+                                                            ),
+                                                            fontSize: 13,
+                                                          ),
+                                                        ),
+                                                        GestureDetector(
+                                                          onTap: _cargando
+                                                              ? null
+                                                              : _alternarModoAcceso,
+                                                          behavior:
+                                                              HitTestBehavior
+                                                                  .opaque,
+                                                          child: Padding(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .symmetric(
+                                                              vertical: 4,
+                                                              horizontal: 2,
+                                                            ),
+                                                            child: Text(
+                                                              _modoIniciarSesion
+                                                                  ? 'Crear cuenta'
+                                                                  : 'Inicia sesión',
+                                                              style: GoogleFonts
+                                                                  .barlow(
+                                                                color:
+                                                                    const Color(
+                                                                  0xFF60A5FA,
+                                                                ),
+                                                                fontSize: 13,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
-                                        ],
+                                        ),
                                       ),
                                     ),
-                                      ],
-                                    ),
                                   ),
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -506,6 +602,59 @@ class _PantallaRegistroPasajeroState
         ),
       ),
     ),
+        ],
+      ),
+    );
+  }
+
+  Widget _construirPasoInicioSesion() {
+    return Form(
+      key: _llaveFormularioLogin,
+      child: Column(
+        key: const ValueKey('paso-login-pasajero'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CampoLineaMinimalista(
+            etiqueta: 'Correo electrónico',
+            sugerencia: 'camila@busveeret.co',
+            controlador: _correoCtrl,
+            tipoTeclado: TextInputType.emailAddress,
+            habilitado: !_cargando,
+            validador: ValidadoresFormulario.validarCorreo,
+          ),
+          const SizedBox(height: 14),
+          _CampoLineaMinimalista(
+            etiqueta: 'Contraseña',
+            sugerencia: 'Tu contraseña',
+            controlador: _contrasenaCtrl,
+            ocultarTexto: _ocultarContrasena,
+            accionTeclado: TextInputAction.done,
+            habilitado: !_cargando,
+            validador: ValidadoresFormulario.validarContrasenaAcceso,
+            alEnviar: (_) => _iniciarSesionEnSitio(),
+            sufijo: IconButton(
+              onPressed: () =>
+                  setState(() => _ocultarContrasena = !_ocultarContrasena),
+              splashRadius: 18,
+              visualDensity: VisualDensity.compact,
+              tooltip: _ocultarContrasena
+                  ? 'Mostrar contraseña'
+                  : 'Ocultar contraseña',
+              icon: Icon(
+                _ocultarContrasena
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                size: 18,
+                color: const Color(0xFF94A3B8),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _BotonMinimalistaPasajero(
+            etiqueta: 'Entrar como pasajero',
+            cargando: _cargando,
+            alPresionar: _iniciarSesionEnSitio,
+          ),
         ],
       ),
     );

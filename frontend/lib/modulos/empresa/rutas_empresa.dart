@@ -19,7 +19,10 @@ List<RouteBase> rutasModuloEmpresa() => [
       ),
       GoRoute(
         path: RutasApp.registroEmpresa,
-        builder: (context, state) => const PantallaRegistroEmpresa(),
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const PantallaRegistroEmpresa(),
+        ),
       ),
       GoRoute(
         path: RutasApp.pagoWompiEmpresa,

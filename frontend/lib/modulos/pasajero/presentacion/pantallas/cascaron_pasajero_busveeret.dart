@@ -3,31 +3,26 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../nucleo/widgets/barra_navegacion_busveeret.dart';
 
-/// Destinos principales de la barra inferior para el rol Pasajero.
+/// Destinos principales de la barra inferior futurista para el rol Pasajero:
+/// **Transporte**, **Social**, **Ofertas** y **Perfil**.
 const List<DestinoNavegacionBusveeret> destinosNavegacionPasajero = [
   DestinoNavegacionBusveeret(
-    etiqueta: 'Buses',
-    iconoInactivo: Icons.directions_bus_outlined,
-    iconoActivo: Icons.directions_bus_rounded,
-    tooltip: 'Buses en tiempo real',
+    etiqueta: 'Transporte',
+    iconoInactivo: Icons.commute_outlined,
+    iconoActivo: Icons.commute_rounded,
+    tooltip: 'Buses y viajes particulares',
   ),
   DestinoNavegacionBusveeret(
-    etiqueta: 'Particular',
-    iconoInactivo: Icons.directions_car_outlined,
-    iconoActivo: Icons.directions_car_rounded,
-    tooltip: 'Viajes particulares',
+    etiqueta: 'Social',
+    iconoInactivo: Icons.play_circle_outline_rounded,
+    iconoActivo: Icons.play_circle_rounded,
+    tooltip: 'Videos cortos y comunidad BusVeeret',
   ),
   DestinoNavegacionBusveeret(
-    etiqueta: 'Asistente IA',
-    iconoInactivo: Icons.auto_awesome_outlined,
-    iconoActivo: Icons.auto_awesome_rounded,
-    tooltip: 'Asistente IA de transporte',
-  ),
-  DestinoNavegacionBusveeret(
-    etiqueta: 'Alertas',
-    iconoInactivo: Icons.warning_amber_outlined,
-    iconoActivo: Icons.warning_rounded,
-    tooltip: 'Alertas colaborativas en ruta',
+    etiqueta: 'Ofertas',
+    iconoInactivo: Icons.work_outline_rounded,
+    iconoActivo: Icons.work_rounded,
+    tooltip: 'Vacantes y oportunidades de empleo',
   ),
   DestinoNavegacionBusveeret(
     etiqueta: 'Perfil',
@@ -49,6 +44,7 @@ class CascaronPasajeroBusveeret extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF040B16),
       extendBody: false,
       body: navegacionShell,
       bottomNavigationBar: BarraNavegacionBusveeret(

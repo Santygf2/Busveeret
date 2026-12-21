@@ -25,7 +25,23 @@ class PantallaPanelUsuario extends ConsumerWidget {
         sesion?.rolActivo == RolUsuario.conductorParticular;
 
     return Scaffold(
-      body: SafeArea(
+      backgroundColor: tema.brightness == Brightness.dark
+          ? const Color(0xFF040B16)
+          : tema.scaffoldBackgroundColor,
+      body: Container(
+        decoration: tema.brightness == Brightness.dark
+            ? const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF071428),
+                    Color(0xFF040B16),
+                  ],
+                ),
+              )
+            : null,
+        child: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
@@ -136,6 +152,7 @@ class PantallaPanelUsuario extends ConsumerWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

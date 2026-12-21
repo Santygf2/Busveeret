@@ -5,9 +5,13 @@ abstract final class RutasApp {
   static const String acceso = '/acceso';
   static const String registroPasajero = '/acceso/pasajero';
   static const String accesoConductorBus = '/acceso/conductor-bus';
+  static const String registroConductorParticular = '/acceso/conductor-particular';
   static const String accesoEmpresa = '/acceso/empresa';
   static const String registroEmpresa = '/acceso/registro-empresa';
   static const String panelPasajero = '/pasajero';
+  static const String pasajeroTransporte = '/pasajero/transporte';
+  static const String pasajeroSocial = '/pasajero/social';
+  static const String pasajeroOfertas = '/pasajero/ofertas';
   static const String pasajeroBuses = '/pasajero/buses';
   static const String pasajeroParticular = '/pasajero/particulares';
   static const String chatIaTransporte = '/asistente-ia';
