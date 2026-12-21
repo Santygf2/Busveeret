@@ -12,7 +12,7 @@ Este directorio contiene los 4 microservicios del MVP de **Busveeret**, estructu
 
 ## Ejecución local rápida (sin instalar PostgreSQL ni Redis)
 
-> Para agentes IA (**Codex** y **Antigravity**), consultar también `backend/AGENTS.md`.
+> Para agentes IA (**Antigravity**, **Codex** y **Claude Code**), consultar también `backend/AGENTS.md`, `../AGENTS.md` y `../CLAUDE.md`.
 
 ### Linux / macOS (bash)
 

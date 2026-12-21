@@ -1,19 +1,28 @@
-# backend/AGENTS.md — Contexto y Reglas de Backend Busveeret (Codex y Antigravity)
+# backend/AGENTS.md — Contexto y Reglas de Backend Busveeret (Antigravity, Codex y Claude Code)
 
-> Si estás ejecutando **Codex** o **Antigravity** para trabajar en el backend de **Busveeret**, este archivo contiene todo el contexto operativo necesario. **No modifiques ningún archivo dentro de `../frontend/` ni `../aplicaciones/`.**
+> Si estás ejecutando **Antigravity**, **Codex** o **Claude Code** para trabajar en el backend de **Busveeret**, este archivo contiene todo el contexto operativo necesario. **No modifiques ningún archivo dentro de `../frontend/` ni `../aplicaciones/`.**
 
-## 1. Estado Actual del Backend
+## 1. Estado Actual del Backend y Propiedad por Rol (Equipo de 4 Personas)
 
-Los 4 microservicios del MVP están **100 % implementados y validados** (37/37 pruebas pasando en `pytest -v`), bajo **Arquitectura Hexagonal** (`dominio/`, `aplicacion/`, `infraestructura/`) más el paquete común `compartido/`:
+Los **4 microservicios** del MVP están implementados y validados bajo **Arquitectura Hexagonal** (`dominio/`, `aplicacion/`, `infraestructura/`) más el paquete común `compartido/`:
 
-| Módulo OpenSpec | Servicio | Puerto | Estado Backend |
+| Módulo OpenSpec | Servicio | Puerto | Estado OpenSpec |
 | :--- | :--- | :---: | :--- |
-| `01-arquitectura-core-y-auth` | `servicios/autenticacion_core/` | `8001` | 13/13 tareas `[x]` |
-| `02-modulo-bus-gtfs` | `servicios/flota_bus_gtfs/` | `8002` | 11/11 tareas `[x]` |
-| `03-modulo-particular` | `servicios/viajes_particulares/` | `8003` | 11/11 tareas `[x]` |
-| `04-reportes-y-chat-ia` | `servicios/reportes_chat_ia/` | `8004` | 10/10 tareas `[x]` |
+| `01-arquitectura-core-y-auth` | `servicios/autenticacion_core/` | `8001` | Activo (Backend `[x]`) |
+| `02-modulo-bus-gtfs` | `servicios/flota_bus_gtfs/` | `8002` | Activo (Backend `[x]`) |
+| `03-modulo-particular` | `servicios/viajes_particulares/` | `8003` | Archivado (`openspec/changes/archive/`) |
+| `04-reportes-y-chat-ia` | `servicios/reportes_chat_ia/` | `8004` | Archivado (`openspec/changes/archive/`) |
 
-Ningún cambio de `openspec/changes/` está archivado todavía porque el frontend Flutter (capa 4) se desarrolla en paralelo. **No ejecutes `openspec-archive-change`.**
+### Mapa de propiedad de archivos para los 4 integrantes (cero conflictos de merge)
+Los 4 microservicios se mantienen separados por **contexto acotado** (`8001–8004` en `docker-compose.yml`). Dentro de ellos, cada integrante solo edita los casos de uso y routers de su rol:
+
+- **Empresa:** `autenticacion_core` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs` (`casos_uso_flota.py`, `routers/flota_empresa.py`).
+- **Conductor Bus:** `flota_bus_gtfs` (`casos_uso_conductor.py`, `routers/conductor_bus.py`).
+- **Conductor Particular:** `viajes_particulares` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`).
+- **Pasajero:** `flota_bus_gtfs` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia/`.
+- **Compartido Backend (NO modificar sin coordinar):** `compartido/`, `migraciones/`, `docker-compose.yml`, `dominio/`, `repositorios_postgres.py`, `esquemas_http.py` y `autenticacion_core` (auth base y superadmin).
+
+**No ejecutes `openspec-archive-change` sobre los cambios activos (`01` y `02`) sin acuerdo del equipo.**
 
 ## 2. Stack Tecnológico y Puertos Hexagonales
 
@@ -75,9 +84,9 @@ curl -s http://127.0.0.1:8004/salud
 # Swagger UI: http://127.0.0.1:800{1,2,3,4}/docs
 ```
 
-## 5. Flujo con OpenSpec en Codex
+## 5. Flujo con OpenSpec (Antigravity, Codex y Claude Code)
 
-- Para explorar/dudar antes de editar: `$openspec-explore`
-- Para aplicar tareas de un cambio: `$openspec-apply-change`
-- Para ajustar especificaciones/diseño si cambia un contrato con Flutter: `$openspec-update-change`
-- Mantener los contratos OpenAPI estables o coordinar cualquier cambio con la integrante de `frontend/` antes de modificar endpoints o esquemas de respuesta.
+- Para explorar/dudar antes de editar: `/openspec-explore` (Antigravity), `$openspec-explore` (Codex) o `.agents/skills/openspec-explore/SKILL.md` (Claude Code).
+- Para aplicar tareas de un cambio: `/openspec-apply-change`, `$openspec-apply-change` o `.agents/skills/openspec-apply-change/SKILL.md`.
+- Para ajustar especificaciones/diseño si cambia un contrato con Flutter: `/openspec-update-change`, `$openspec-update-change` o `.agents/skills/openspec-update-change/SKILL.md`.
+- Mantener los contratos OpenAPI estables o coordinar cualquier cambio con los integrantes de `frontend/` antes de modificar endpoints o esquemas de respuesta.

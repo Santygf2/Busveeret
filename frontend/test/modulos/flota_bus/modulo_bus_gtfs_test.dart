@@ -1,11 +1,11 @@
 import 'package:busveeret_app/app/tema/tema_busveeret.dart';
+import 'package:busveeret_app/modulos/conductor_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
+import 'package:busveeret_app/modulos/empresa/presentacion/pantallas/pantalla_dashboard_empresa.dart';
 import 'package:busveeret_app/modulos/flota_bus/datos/repositorio_flota_bus.dart';
-import 'package:busveeret_app/modulos/flota_bus/dominio/motor_alertas_voz_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/modelos/modelos_flota_bus.dart';
-import 'package:busveeret_app/modulos/flota_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
-import 'package:busveeret_app/modulos/flota_bus/presentacion/pantallas/pantalla_dashboard_empresa.dart';
-import 'package:busveeret_app/modulos/flota_bus/presentacion/pantallas/pantalla_pasajero_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/presentacion/widgets/mapa_busveeret_osm.dart';
+import 'package:busveeret_app/modulos/pasajero/dominio/motor_alertas_voz_bus.dart';
+import 'package:busveeret_app/modulos/pasajero/presentacion/pantallas/pantalla_pasajero_bus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';

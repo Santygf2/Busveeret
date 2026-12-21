@@ -1,5 +1,5 @@
 import 'package:busveeret_app/app/tema/tema_busveeret.dart';
-import 'package:busveeret_app/modulos/autenticacion/presentacion/pantallas/cascaron_pasajero_busveeret.dart';
+import 'package:busveeret_app/modulos/pasajero/presentacion/pantallas/cascaron_pasajero_busveeret.dart';
 import 'package:busveeret_app/nucleo/widgets/barra_navegacion_busveeret.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
