@@ -16,11 +16,11 @@ Los **4 microservicios** del MVP están implementados y validados bajo **Arquite
 ### Mapa de propiedad de archivos para los 4 integrantes (cero conflictos de merge)
 Los 4 microservicios se mantienen separados por **contexto acotado** (`8001–8004` en `docker-compose.yml`). Dentro de ellos, cada integrante solo edita los casos de uso y routers de su rol:
 
-- **Empresa:** `autenticacion_core` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs` (`casos_uso_flota.py`, `routers/flota_empresa.py`).
-- **Conductor Bus:** `flota_bus_gtfs` (`casos_uso_conductor.py`, `routers/conductor_bus.py`).
-- **Conductor Particular:** `viajes_particulares` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`).
-- **Pasajero:** `flota_bus_gtfs` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia/`.
-- **Compartido Backend (NO modificar sin coordinar):** `compartido/`, `migraciones/`, `docker-compose.yml`, `dominio/`, `repositorios_postgres.py`, `esquemas_http.py` y `autenticacion_core` (auth base y superadmin).
+- **Empresa (Alejandro Moreno):** `autenticacion_core` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs` (`casos_uso_flota.py`, `routers/flota_empresa.py`).
+- **Conductor Bus (Marlon Palacios):** `flota_bus_gtfs` (`casos_uso_conductor.py`, `routers/conductor_bus.py`).
+- **Conductor Particular (Santiago Grajales):** `viajes_particulares` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`).
+- **Pasajero (Keren Becerra):** `flota_bus_gtfs` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia/`.
+- **Zona compartida Backend (solo con PR coordinado):** `compartido/`, `migraciones/`, `docker-compose.yml`, `dominio/`, `repositorios_postgres.py`, `esquemas_http.py` y `autenticacion_core` (auth base y superadmin).
 
 **No ejecutes `openspec-archive-change` sobre los cambios activos (`01` y `02`) sin acuerdo del equipo.**
 
