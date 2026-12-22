@@ -43,7 +43,7 @@ class FichaBusEmpresa extends StatelessWidget {
 
   String get _textoProximaParada {
     final r = ruta;
-    if (r == null) return 'Ruta no encontrada';
+    if (r == null) return 'Sin datos de recorrido';
     if (!r.usaParadas) return 'Abordaje libre';
     final proxima = GeometriaRuta.proximaParada(
       CoordenadaGeo(latitud: viaje.latitud, longitud: viaje.longitud),
@@ -60,7 +60,7 @@ class FichaBusEmpresa extends StatelessWidget {
     final sinSenal = EtiquetasFlota.sinSenal(viaje, ahora);
     final restanteTurno = viaje.finTurnoEn.difference(ahora);
     final turnoPorTerminar = restanteTurno.inMinutes < minutosAvisoFinTurno;
-    final nombreRuta = ruta?.nombre ?? viaje.rutaId;
+    final nombreRuta = ruta?.nombre ?? 'Ruta no encontrada';
 
     return Material(
       color: tema.colorScheme.surface,
@@ -89,7 +89,7 @@ class FichaBusEmpresa extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    EtiquetasFlota.codigoRuta(nombreRuta),
+                    EtiquetasFlota.codigoDe(ruta),
                     style: TipografiaBusveeret.credencialTabular(
                       color: ColoresBusveeret.rutaCian,
                       tamano: 13,
@@ -114,19 +114,21 @@ class FichaBusEmpresa extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
+                  Tooltip(
+                    message: conductor?.nombre ?? viaje.conductorId,
                     child: Text(
                       conductor == null
                           ? 'Conductor ${viaje.conductorId}'
                           : '${conductor!.nombre} · C.C. ${conductor!.cedula}',
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: tema.textTheme.bodyMedium,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(height: 8),
                   InsigniaEstado(
                     texto: sinSenal ? 'Sin señal' : 'Transmitiendo',
                     tono: sinSenal

@@ -137,21 +137,30 @@ class _EstadoEnVivo extends StatelessWidget {
         : 'En vivo · actualizado ${EtiquetasFlota.haceCuanto(actualizadoEn!, ahora)}';
     return Semantics(
       liveRegion: true,
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 4,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              texto,
-              style: tema.textTheme.labelMedium?.copyWith(
-                color: conError ? color : tema.textTheme.bodyMedium?.color,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
-            ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  texto,
+                  style: tema.textTheme.labelMedium?.copyWith(
+                    color: conError ? color : tema.textTheme.bodyMedium?.color,
+                  ),
+                ),
+              ),
+            ],
           ),
           Text(
             'Toca un bus para ver su ficha',
@@ -187,7 +196,9 @@ class _FilaBus extends StatelessWidget {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final sinSenal = EtiquetasFlota.sinSenal(viaje, ahora);
-    final codigo = EtiquetasFlota.codigoRuta(ruta?.nombre ?? viaje.rutaId);
+    final codigo = ruta == null
+        ? 'Ruta no encontrada'
+        : EtiquetasFlota.codigoRuta(ruta!.nombre);
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),

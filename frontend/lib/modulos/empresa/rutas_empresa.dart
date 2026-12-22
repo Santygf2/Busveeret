@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import '../../app/rutas/rutas_app.dart';
 import '../autenticacion/estado/controlador_sesion.dart';
 import '../autenticacion/modelos/modelos_autenticacion.dart';
 import '../autenticacion/presentacion/pantallas/pantalla_acceso.dart';
+import 'desarrollo/pantalla_datos_extremos_empresa.dart';
 import 'presentacion/pantallas/pantalla_dashboard_empresa.dart';
 import 'presentacion/pantallas/pantalla_pago_wompi_empresa.dart';
 import 'presentacion/pantallas/pantalla_registro_empresa.dart';
@@ -34,6 +36,16 @@ List<RouteBase> rutasModuloEmpresa() => [
     redirect: _exigirSesionEmpresa,
     builder: (context, state) => const PantallaDashboardEmpresa(),
   ),
+  // Solo en desarrollo: panel con datos extremos para pruebas visuales.
+  if (kDebugMode)
+    GoRoute(
+      path: PantallaDatosExtremosEmpresa.ruta,
+      builder: (context, state) => PantallaDatosExtremosEmpresa(
+        escenario: PantallaDatosExtremosEmpresa.desdeUrl(
+          state.uri.queryParameters['datos'],
+        ),
+      ),
+    ),
 ];
 
 /// Sin una sesión de administrador de empresa, el pago y el panel llevan al

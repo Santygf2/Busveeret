@@ -295,6 +295,7 @@ class _HojaRutaState extends State<HojaRuta> {
                   const SizedBox(height: 20),
                   CampoEntradaBusveeret(
                     etiqueta: 'Nombre de la ruta',
+                    maximoCaracteres: 120,
                     controlador: _nombreCtrl,
                     textoSugerencia: 'Ruta E21 - Norte Sur',
                     habilitado: !_guardando,
@@ -311,6 +312,7 @@ class _HojaRutaState extends State<HojaRuta> {
                       Expanded(
                         child: CampoEntradaBusveeret(
                           etiqueta: 'Origen (A)',
+                          maximoCaracteres: 120,
                           controlador: _origenCtrl,
                           textoSugerencia: 'Terminal Menga',
                           habilitado: !_guardando,
@@ -325,6 +327,7 @@ class _HojaRutaState extends State<HojaRuta> {
                       Expanded(
                         child: CampoEntradaBusveeret(
                           etiqueta: 'Destino (B)',
+                          maximoCaracteres: 120,
                           controlador: _destinoCtrl,
                           textoSugerencia: 'Universidades',
                           habilitado: !_guardando,
@@ -559,6 +562,7 @@ class _FilaParada extends StatelessWidget {
               children: [
                 CampoEntradaBusveeret(
                   etiqueta: 'Parada $numero',
+                  maximoCaracteres: 120,
                   controlador: parada.nombre,
                   textoSugerencia: 'Estación Universidades',
                   habilitado: habilitado,
@@ -571,7 +575,9 @@ class _FilaParada extends StatelessWidget {
                 TextField(
                   controller: parada.referencia,
                   enabled: habilitado,
+                  maxLength: 120,
                   decoration: const InputDecoration(
+                    counterText: '',
                     hintText: 'Referencia (opcional): frente a…',
                     isDense: true,
                   ),

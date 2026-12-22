@@ -273,17 +273,14 @@ class _FichaConductor extends StatelessWidget {
                                   tamano: 14,
                                 ),
                               ),
+                              const SizedBox(height: 6),
+                              InsigniaEstado(
+                                texto: activo ? 'Activo' : 'Inactivo',
+                                tono: activo
+                                    ? TonoInsigniaEstado.activo
+                                    : TonoInsigniaEstado.alerta,
+                              ),
                             ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: InsigniaEstado(
-                            texto: activo ? 'Activo' : 'Inactivo',
-                            tono: activo
-                                ? TonoInsigniaEstado.activo
-                                : TonoInsigniaEstado.alerta,
                           ),
                         ),
                       ],
@@ -337,8 +334,8 @@ class _FichaConductor extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
                 children: [
                   if (activo)
                     TextButton(

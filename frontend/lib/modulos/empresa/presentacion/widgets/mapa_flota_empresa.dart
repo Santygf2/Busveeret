@@ -21,6 +21,10 @@ abstract final class EtiquetasFlota {
     return limpio.length <= 4 ? limpio : limpio.substring(0, 4);
   }
 
+  /// Código para un bus cuya ruta puede no existir ya (borrada o sin cargar).
+  static String codigoDe(RutaBus? ruta) =>
+      ruta == null ? '?' : codigoRuta(ruta.nombre);
+
   static bool sinSenal(ViajeBusActivo viaje, DateTime ahora) =>
       ahora.difference(viaje.ultimaActualizacion).inSeconds >= segundosSinSenal;
 
@@ -213,8 +217,8 @@ class _MapaFlotaEmpresaState extends State<MapaFlotaEmpresa>
                                       _curva.value,
                                     ),
                                     rumbo: v.rumboGrados,
-                                    codigo: EtiquetasFlota.codigoRuta(
-                                      rutasPorId[v.rutaId]?.nombre ?? v.rutaId,
+                                    codigo: EtiquetasFlota.codigoDe(
+                                      rutasPorId[v.rutaId],
                                     ),
                                     seleccionado: v.id == widget.seleccionadoId,
                                     sinSenal: EtiquetasFlota.sinSenal(

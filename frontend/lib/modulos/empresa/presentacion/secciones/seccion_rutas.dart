@@ -152,29 +152,28 @@ class _FichaRutaState extends State<_FichaRuta> {
           children: [
             VistaTrazadoRuta(ruta: ruta),
             const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    ruta.nombre,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: tema.textTheme.titleMedium,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                InsigniaEstado(
-                  texto: ruta.tieneDesvioActivo
-                      ? 'Desvío activo'
-                      : (ruta.usaParadas
-                            ? 'Paradas oficiales'
-                            : 'Abordaje libre'),
-                  tono: ruta.tieneDesvioActivo
-                      ? TonoInsigniaEstado.pendiente
-                      : TonoInsigniaEstado.informativo,
-                ),
-              ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InsigniaEstado(
+                texto: ruta.tieneDesvioActivo
+                    ? 'Desvío activo'
+                    : (ruta.usaParadas
+                          ? 'Paradas oficiales'
+                          : 'Abordaje libre'),
+                tono: ruta.tieneDesvioActivo
+                    ? TonoInsigniaEstado.pendiente
+                    : TonoInsigniaEstado.informativo,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Tooltip(
+              message: ruta.nombre,
+              child: Text(
+                ruta.nombre,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: tema.textTheme.titleMedium,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
@@ -203,7 +202,9 @@ class _FichaRutaState extends State<_FichaRuta> {
                 if (ruta.usaParadas)
                   _Dato(
                     icono: Icons.place_outlined,
-                    texto: '${ruta.paradas.length} paradas',
+                    texto: ruta.paradas.length == 1
+                        ? '1 parada'
+                        : '${ruta.paradas.length} paradas',
                   ),
                 _Dato(
                   icono: Icons.badge_outlined,
@@ -218,7 +219,7 @@ class _FichaRutaState extends State<_FichaRuta> {
             if (ruta.tieneDesvioActivo) ...[
               AvisoEmpresa(
                 texto:
-                    'Motivo: ${ruta.desvioActivo?.motivo ?? 'Desvío operativo'}. '
+                    'Motivo: ${_conPunto(ruta.desvioActivo?.motivo ?? 'Desvío operativo')} '
                     'Conductores y pasajeros ya ven el recorrido alterno.',
                 tono: TonoAvisoEmpresa.informativo,
               ),
@@ -326,15 +327,23 @@ class _Dato extends StatelessWidget {
         children: [
           Icon(icono, size: 14, color: color),
           const SizedBox(width: 5),
-          Text(
-            texto,
-            style: TipografiaBusveeret.credencialTabular(
-              color: alerta ? color : tema.colorScheme.onSurface,
-              tamano: 13,
+          Flexible(
+            child: Text(
+              texto,
+              style: TipografiaBusveeret.credencialTabular(
+                color: alerta ? color : tema.colorScheme.onSurface,
+                tamano: 13,
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Cierra la frase con punto sin duplicarlo ("11 p. m." ya lo trae).
+String _conPunto(String texto) {
+  final limpio = texto.trim();
+  return RegExp(r'[.!?…]$').hasMatch(limpio) ? limpio : '$limpio.';
 }

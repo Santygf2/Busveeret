@@ -175,6 +175,7 @@ void main() {
       expect(find.text('Sin señal'), findsOneWidget);
       expect(find.text('hace 3 min'), findsOneWidget);
       expect(find.text('Ruta no encontrada'), findsOneWidget);
+      expect(find.text('Sin datos de recorrido'), findsOneWidget);
     });
   });
 }

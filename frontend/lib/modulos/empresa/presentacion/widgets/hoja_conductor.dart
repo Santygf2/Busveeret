@@ -187,6 +187,7 @@ class _HojaConductorState extends State<HojaConductor> {
                   else
                     CampoEntradaBusveeret(
                       etiqueta: 'Cédula',
+                      maximoCaracteres: 30,
                       controlador: _cedulaCtrl,
                       tipoTeclado: TextInputType.number,
                       usarCifrasTabulares: true,
@@ -197,6 +198,7 @@ class _HojaConductorState extends State<HojaConductor> {
                   const SizedBox(height: 14),
                   CampoEntradaBusveeret(
                     etiqueta: 'Nombre completo',
+                    maximoCaracteres: 120,
                     controlador: _nombreCtrl,
                     textoSugerencia: 'Carlos Ramírez',
                     habilitado: !_guardando,
@@ -570,12 +572,15 @@ class _CedulaFija extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Text('Cédula', style: tema.textTheme.bodyMedium),
-        const Spacer(),
-        Text(
-          cedula,
-          style: TipografiaBusveeret.credencialTabular(
-            color: tema.colorScheme.onSurface,
-            tamano: 17,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            cedula,
+            textAlign: TextAlign.end,
+            style: TipografiaBusveeret.credencialTabular(
+              color: tema.colorScheme.onSurface,
+              tamano: 17,
+            ),
           ),
         ),
       ],
