@@ -72,7 +72,7 @@ void main() {
     expect(find.text('Sofía Ramírez'), findsOneWidget);
   });
 
-  testWidgets('renderiza la pantalla de acceso multi-rol con branding BusVeeret',
+  testWidgets('renderiza la pantalla de acceso sin plantillas repetidas',
       (tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -88,7 +88,7 @@ void main() {
     expect(find.text('Ingresa a tu ruta'), findsOneWidget);
     expect(find.text('Pasajero'), findsOneWidget);
     expect(find.text('Empresa'), findsOneWidget);
-    expect(find.text('Conductor bus'), findsOneWidget);
+    expect(find.text('Ingresar a cabina'), findsOneWidget);
   });
 
   testWidgets(
@@ -128,5 +128,93 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Cabina de turno'), findsOneWidget);
+  });
+
+  testWidgets(
+      'transiciona continuamente hacia el registro de Conductor particular y guía a certificados',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          proveedorRepositorioAutenticacion.overrideWithValue(
+            RepositorioAutenticacionSimulado(retardoSimulado: Duration.zero),
+          ),
+        ],
+        child: const AplicacionBusveeret(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 8100));
+    await tester.pump(const Duration(milliseconds: 1400));
+
+    await tester.ensureVisible(find.text('Usuario'));
+    await tester.tap(find.text('Usuario'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.ensureVisible(find.text('Conductor particular'));
+    await tester.tap(find.text('Conductor particular'));
+    await tester.pump(const Duration(milliseconds: 2900));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Regístrate como conductor'), findsOneWidget);
+    expect(find.text('Continuar'), findsOneWidget);
+
+    final campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(0), 'Andrés Morales');
+    await tester.enterText(campos.at(1), 'andres.conductor@busveeret.co');
+    await tester.enterText(campos.at(2), 'ClaveSegura2026!');
+
+    await tester.ensureVisible(find.text('Continuar'));
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Verifica tu correo'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, '123456');
+    await tester.ensureVisible(find.text('Crear cuenta y subir certificados'));
+    await tester.tap(find.text('Crear cuenta y subir certificados'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sube tus documentos de verificación'), findsOneWidget);
+  });
+
+  testWidgets(
+      'transiciona continuamente hacia Empresa y alterna a Iniciar sesión en la misma plantilla',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          proveedorRepositorioAutenticacion.overrideWithValue(
+            RepositorioAutenticacionSimulado(retardoSimulado: Duration.zero),
+          ),
+        ],
+        child: const AplicacionBusveeret(),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 8100));
+    await tester.pump(const Duration(milliseconds: 1400));
+
+    await tester.ensureVisible(find.text('Empresa'));
+    await tester.tap(find.text('Empresa'));
+    await tester.pump(const Duration(milliseconds: 2900));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Registra tu empresa de bus'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Inicia sesión'));
+    await tester.tap(find.text('Inicia sesión'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Acceso para empresas de bus'), findsOneWidget);
+    expect(find.text('Entrar al panel empresarial'), findsOneWidget);
+
+    final campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(0), 'admin@transvalle.co');
+    await tester.enterText(campos.at(1), 'EmpresaSegura2026!');
+    await tester.enterText(campos.at(2), '123456');
+
+    await tester.ensureVisible(find.text('Entrar al panel empresarial'));
+    await tester.tap(find.text('Entrar al panel empresarial'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Panel de flota empresarial'), findsOneWidget);
   });
 }

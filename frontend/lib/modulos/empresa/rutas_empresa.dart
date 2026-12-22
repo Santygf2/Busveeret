@@ -24,7 +24,12 @@ List<RouteBase> rutasModuloEmpresa() => [
   ),
   GoRoute(
     path: RutasApp.registroEmpresa,
-    builder: (context, state) => const PantallaRegistroEmpresa(),
+    // Sin transición de página: la bienvenida ya terminó su animación en el
+    // mismo fotograma con el que empieza esta pantalla.
+    pageBuilder: (context, state) => NoTransitionPage<void>(
+      key: state.pageKey,
+      child: const PantallaRegistroEmpresa(),
+    ),
   ),
   GoRoute(
     path: RutasApp.pagoWompiEmpresa,

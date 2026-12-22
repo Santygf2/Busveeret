@@ -65,22 +65,23 @@ void main() {
     });
 
     testWidgets(
-        'autentica Conductor de Bus con cédula y código de empresa activo y bloquea empresa inactiva',
+        'autentica Conductor de Bus desde su pantalla dedicada y bloquea empresa inactiva',
         (tester) async {
       await tester.pumpWidget(_construirAppPruebas());
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Conductor bus'));
+      await tester.ensureVisible(find.text('Ingresar a cabina'));
+      await tester.tap(find.text('Ingresar a cabina'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cabina de conductor'), findsOneWidget);
+      expect(find.text('Acceso a cabina'), findsOneWidget);
 
       // Caso 1: Empresa pendiente de pago -> bloqueado
       final campos = find.byType(TextFormField);
       await tester.enterText(campos.at(0), '1098765432');
       await tester.enterText(campos.at(1), 'BUS-PAGO01');
-      await tester.ensureVisible(find.text('Iniciar turno'));
-      await tester.tap(find.text('Iniciar turno'));
+      await tester.ensureVisible(find.text('Ingresar a cabina'));
+      await tester.tap(find.text('Ingresar a cabina'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('suscripción de tu empresa no está activa'),
@@ -89,7 +90,7 @@ void main() {
       // Caso 2: Empresa activa -> ingresa al turno
       await tester.enterText(campos.at(0), '1020304050');
       await tester.enterText(campos.at(1), 'BUS-A1B2C3');
-      await tester.tap(find.text('Iniciar turno'));
+      await tester.tap(find.text('Ingresar a cabina'));
       await tester.pumpAndSettle();
 
       expect(find.text('Cabina de turno'), findsOneWidget);
