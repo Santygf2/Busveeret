@@ -1,9 +1,9 @@
 import 'package:busveeret_app/app/tema/tema_busveeret.dart';
+import 'package:busveeret_app/modulos/conductor_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/datos/repositorio_flota_bus.dart';
-import 'package:busveeret_app/modulos/flota_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
-import 'package:busveeret_app/modulos/flota_bus/presentacion/pantallas/pantalla_pasajero_bus.dart';
+import 'package:busveeret_app/modulos/pasajero/presentacion/pantallas/pantalla_chat_ia.dart';
+import 'package:busveeret_app/modulos/pasajero/presentacion/pantallas/pantalla_pasajero_bus.dart';
 import 'package:busveeret_app/modulos/reportes_ia/datos/repositorio_reportes_ia.dart';
-import 'package:busveeret_app/modulos/reportes_ia/presentacion/pantallas/pantalla_chat_ia.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';

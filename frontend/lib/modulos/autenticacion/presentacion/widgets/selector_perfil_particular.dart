@@ -213,8 +213,8 @@ class _PanelEstadoHabilitacion extends StatelessWidget {
             : 'Revisa la legibilidad y vigencia de tus documentos para volver a enviarlos.';
         etiquetaBoton = 'Corregir y subir certificados';
       case EstadoConductorParticular.noSolicitado:
-        colorBorde = ColoresBusveeret.bordeClaro;
-        colorFondo = ColoresBusveeret.superficieClara;
+        colorBorde = tema.colorScheme.outline;
+        colorFondo = tema.colorScheme.surface;
         titulo = 'Activa tu perfil de conductor particular';
         detalle =
             'Para operar rutas particulares debes subir licencia, SOAT, tarjeta de propiedad, antecedentes y foto para aprobación de SuperAdmin.';

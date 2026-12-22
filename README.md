@@ -1,73 +1,96 @@
-# Busveeret — Guía de Estructura y Trabajo en Equipo
+# Busveeret — Guía de Estructura y Trabajo en Equipo (4 Módulos)
 
-Este repositorio utiliza **Spec-Driven Development (OpenSpec)** y está dividido por responsabilidades para que el equipo (y sus asistentes de IA: **Antigravity** y **Codex**) pueda trabajar en paralelo **sin conflictos al hacer `git merge`**.
+Este repositorio utiliza **Spec-Driven Development (OpenSpec)** y está organizado para que **4 integrantes del equipo** —apoyados por **Antigravity**, **Codex** y **Claude Code**— trabajen en paralelo **sin conflictos al hacer `git merge`**, cada uno dentro de su módulo asignado:
+
+1. **Empresa** (`empresa`)
+2. **Conductor Bus** (`conductor_bus`)
+3. **Conductor Particular** (`conductor_particular`)
+4. **Pasajero** (`pasajero`)
 
 ---
 
-## 1. Propiedad de Carpetas (Regla estricta para humanos y agentes IA)
+## 1. Propiedad Estricta por Módulo (Regla para Humanos y Agentes IA)
 
-| Carpeta | Responsable | Regla de acceso |
+Cada integrante (y su agente en **Antigravity**, **Codex** o **Claude Code**) debe editar **únicamente las carpetas/archivos de su módulo asignado**. Las zonas compartidas no deben modificarse sin acuerdo previo del equipo.
+
+| Módulo / Rol | Carpeta exclusiva en Frontend (`frontend/`) | Pruebas Frontend (`frontend/test/`) | Archivos de su rol en Backend (`backend/servicios/`) | Rama recomendada |
+| :--- | :--- | :--- | :--- | :--- |
+| **Empresa** | `lib/modulos/empresa/` *(incluye `rutas_empresa.dart`, registro, pago Wompi y dashboard de flota)* | `test/modulos/empresa/` | `autenticacion_core/` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs/` (`casos_uso_flota.py`, `routers/flota_empresa.py`) | `feat/empresa-*` |
+| **Conductor Bus** | `lib/modulos/conductor_bus/` *(incluye `rutas_conductor_bus.dart`, acceso con cédula+código y cabina en vivo)* | `test/modulos/conductor_bus/` | `flota_bus_gtfs/` (`casos_uso_conductor.py`, `routers/conductor_bus.py`) | `feat/conductor-bus-*` |
+| **Conductor Particular** | `lib/modulos/conductor_particular/` *(incluye `rutas_conductor_particular.dart`, certificados y gestión de rutas)* | `test/modulos/conductor_particular/` | `viajes_particulares/` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`) | `feat/conductor-particular-*` |
+| **Pasajero** | `lib/modulos/pasajero/` *(incluye `rutas_pasajero.dart`, registro, cascarón 5 tabs, buses, particulares, mascotas, alertas Waze y Chat IA)* | `test/modulos/pasajero/` | `flota_bus_gtfs/` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares/` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia/` | `feat/pasajero-*` |
+
+### Carpetas compartidas (NO modificar sin coordinar en el equipo)
+
+| Carpeta | Contenido | Regla |
 | :--- | :--- | :--- |
-| `backend/` | **Backend (Arquitectura Hexagonal + FastAPI)** | Solo editar desde el flujo de Backend. **Frontend NO debe crear ni modificar archivos aquí.** |
-| `frontend/` | **Frontend (App multiplataforma Flutter)** | Solo editar desde el flujo de Frontend. **Backend NO debe crear ni modificar archivos aquí.** |
-| `openspec/` | **Compartida (Especificaciones OpenSpec)** | Fuente única de verdad. Solo modificar si se acuerda un cambio de especificación. |
-| `aplicaciones/` | **Solo lectura (Referencia local)** | Proyectos base (`BusVeeret` y `BusVeeret-iOS`) para ingeniería inversa. **No modificar.** Están en `.gitignore`: cada integrante puede clonarlos localmente dentro de `aplicaciones/` si desea usarlos de muestra. |
-
-> **Nota para Antigravity, Codex y asistentes de IA:**
-> - Lee siempre `AGENTS.md` en la raíz (y `backend/AGENTS.md` si trabajas en el backend).
-> - Si estás trabajando en el **Frontend (Flutter)**, trabaja **exclusivamente dentro de `frontend/`**. Lee `openspec/` y los contratos OpenAPI/Swagger de `backend/` como referencia, pero **no modifiques** archivos en `backend/` ni en `aplicaciones/`.
-> - Si estás trabajando en el **Backend (FastAPI)**, trabaja **exclusivamente dentro de `backend/`**. Lee `openspec/` y `aplicaciones/` como referencia, pero **no modifiques** archivos en `frontend/` ni en `aplicaciones/`.
+| `frontend/lib/nucleo/` y `frontend/lib/app/` | Tema, red, validadores, widgets base y `enrutador_app.dart` (solo ensambla las 4 rutas modulares). | Leer/importar libremente; editar solo con acuerdo previo. |
+| `frontend/lib/modulos/autenticacion/`, `flota_bus/`, `particulares/`, `reportes_ia/`, `superadmin/` | Repositorios, modelos compartidos, mapa OSM, bienvenida, acceso general y SuperAdmin. | Infraestructura transversal compartida entre los 4 roles. Coordinar antes de cambiar contratos. |
+| `backend/compartido/`, `backend/migraciones/`, `backend/docker-compose.yml` | Persistencia PostgreSQL/PostGIS, JWT, Redis, esquema SQL y puertos `8001–8004`. | No romper contratos ni puertos. Los 4 microservicios se mantienen por contexto acotado (`autenticacion_core`, `flota_bus_gtfs`, `viajes_particulares`, `reportes_chat_ia`). |
+| `openspec/` | Fuente única de verdad (especificaciones, diseños y tareas). | Leer siempre antes de programar; solo editar si se acuerda un cambio de especificación. |
+| `aplicaciones/` | Proyectos base (`BusVeeret` Android y `BusVeeret-iOS`) para ingeniería inversa (en `.gitignore`). | **Solo lectura. Nunca modificar.** |
 
 ---
 
-## 2. Flujo de Git recomendado
+## 2. Guías Automáticas para Agentes IA (Antigravity, Codex y Claude Code)
 
-1. Mantener `main` limpio y funcional.
-2. Trabajar en ramas separadas por área:
-   - **Backend:** `feat/backend-core`, `feat/backend-bus-gtfs`, etc.
-   - **Frontend:** `feat/flutter-base`, `feat/flutter-auth`, etc.
-3. Antes de empezar, hacer `git pull origin main`.
-4. Al terminar un módulo, hacer merge hacia `main` (idealmente vía Pull Request).
+El proyecto cuenta con archivos de instrucciones que cada herramienta lee automáticamente:
 
----
+| Herramienta IA | Archivos que lee automáticamente | Cómo invocar skills de OpenSpec |
+| :--- | :--- | :--- |
+| **Antigravity** | `AGENTS.md`, `frontend/AGENTS.md`, `backend/AGENTS.md` | `/openspec-apply-change`, `/openspec-explore`, `/openspec-update-change`, `/openspec-propose` |
+| **Codex** (CLI / IDE / Desktop) | `AGENTS.md`, `frontend/AGENTS.md`, `backend/AGENTS.md` | `$openspec-apply-change`, `$openspec-explore`, `$openspec-update-change`, `$openspec-propose` |
+| **Claude Code** | `CLAUDE.md` (en la raíz, enlazado a `AGENTS.md`, `frontend/AGENTS.md` y `backend/AGENTS.md`) | Leer y seguir los skills en `.agents/skills/openspec*/SKILL.md` |
 
-## 3. Especificaciones del proyecto (OpenSpec)
-
-Todas las reglas de negocio, arquitectura, diseños y tareas están en `openspec/`:
-- `openspec/config.yaml` — Reglas generales e idioma (código y specs en español).
-- `openspec/changes/01-arquitectura-core-y-auth/` — Core hexagonal, Auth multi-rol, Wompi, SuperAdmin.
-- `openspec/changes/02-modulo-bus-gtfs/` — Buses, GTFS/GTFS-RT, OSRM/Valhalla, alertas de voz.
-- `openspec/changes/03-modulo-particular/` — Viajes particulares, alternancia de perfil, mascotas con carnet, cupos atómicos.
-- `openspec/changes/04-reportes-y-chat-ia/` — Reportes Waze (5 min / <= 30 m) y Chat IA detrás de puerto hexagonal.
-
-Dentro de cada cambio encontrarás 4 piezas:
-- `proposal.md` — Alcance (qué entra y qué queda fuera).
-- `specs/` — Requisitos y escenarios de negocio que debe cumplir el sistema.
-- `design.md` — Arquitectura técnica, puertos y modelos.
-- `tasks.md` — Checklist de tareas divididas por capas (Dominio, Aplicación, Infraestructura, Flutter UI, Verificación).
+> **Regla de oro al pedir una tarea a tu agente IA:** indica siempre en tu prompt qué módulo te corresponde (por ejemplo: *"Trabaja únicamente en el módulo `empresa`"*). Así el agente respetará tus límites de carpeta y evitará conflictos con los otros 3 integrantes.
 
 ---
 
-## 4. Guía de OpenSpec para el equipo, Antigravity y Codex
+## 3. Flujo de Git para el Equipo de 4 Personas
 
-Los skills de OpenSpec están instalados a nivel de proyecto en `.agents/skills/`, compatibles tanto con **Antigravity** (`/openspec-*`) como con **Codex** (`$openspec-*` en CLI/IDE o desde el menú **Skills** en Codex Desktop). Además, **Codex** lee automáticamente `AGENTS.md` y `backend/AGENTS.md`.
+1. Mantener `main` siempre limpio y compilando (`flutter analyze`, `flutter test` y `pytest`).
+2. Antes de iniciar una tarea, actualizar `main` y crear una rama nueva con el prefijo de tu módulo:
+   ```bash
+   git checkout main
+   git pull origin main
+   git checkout -b feat/empresa-mi-cambio
+   ```
+   *(Prefijos: `feat/empresa-*`, `feat/conductor-bus-*`, `feat/conductor-particular-*`, `feat/pasajero-*`.)*
+3. Editar **únicamente** archivos dentro de tu módulo y agregar tus pantallas/subrutas dentro de tu propio archivo `rutas_<modulo>.dart` (sin tocar `enrutador_app.dart`).
+4. Verificar pruebas antes de subir y abrir Pull Request hacia `main`.
 
-> **Reglas obligatorias para Antigravity y Codex (Backend y Frontend):**
-> 1. **Al iniciar cualquier módulo:** carga el skill `openspec-apply-change` (o sigue `openspec/changes/<nombre-del-cambio>/`) y lee `proposal.md`, `specs/`, `design.md` y `tasks.md` antes de escribir código.
-> 2. **Respeta tu alcance:**
->    - **Backend** implementa únicamente las capas de **Dominio, Aplicación, Infraestructura y Verificación** dentro de `backend/`.
->    - **Frontend** implementa únicamente la capa de **Flutter UI** dentro de `frontend/` (revisando primero `aplicaciones/` como referencia visual/funcional).
-> 3. **Al completar una tarea:** marca `- [x]` en `tasks.md` **únicamente en las tareas de tu propia capa**.
-> 4. **Si cambia una decisión técnica o requisito:** usa el skill `openspec-update-change` para actualizar los `.md` del cambio antes de seguir.
-> 5. **No archives el cambio por tu cuenta:** el skill `openspec-archive-change` solo se ejecuta en `main` cuando **tanto Backend como Frontend** hayan completado todas sus tareas y pasado verificación.
+---
 
-### Resumen rápido de cuándo usar cada comando/skill de OpenSpec
+## 4. Estructura del Backend (4 Microservicios Hexagonales FastAPI)
 
-| Situación | Antigravity | Codex (CLI / IDE / App) | Quién lo usa |
+El backend ya está dividido en **4 microservicios independientes** con Arquitectura Hexagonal (`dominio/`, `aplicacion/`, `infraestructura/`, `pruebas/`) en `backend/servicios/`:
+
+- `autenticacion_core/` (puerto `8001`): Auth multi-rol, empresas, Wompi (COP) y SuperAdmin.
+- `flota_bus_gtfs/` (puerto `8002`): Flota de buses, GTFS-RT, OSRM/Valhalla y telemetría (routers separados para empresa, conductor de bus y pasajero).
+- `viajes_particulares/` (puerto `8003`): Viajes particulares, mascotas con carnet y reservas con cupos atómicos.
+- `reportes_chat_ia/` (puerto `8004`): Reportes colaborativos tipo Waze (`5 min / <= 30 m`) y Chat IA de transporte.
+
+Consulta [backend/README.md](backend/README.md) y [backend/AGENTS.md](backend/AGENTS.md) para levantar los servicios o correr `pytest -v`.
+
+---
+
+## 5. Especificaciones del Proyecto (OpenSpec)
+
+Todas las reglas de negocio y contratos están en `openspec/`:
+- `openspec/config.yaml` — Reglas generales e idioma (todo el código y artefactos en español).
+- **Cambios activos:**
+  - `openspec/changes/01-arquitectura-core-y-auth/` — Core hexagonal, Auth multi-rol, Wompi, SuperAdmin.
+  - `openspec/changes/02-modulo-bus-gtfs/` — Buses, GTFS/GTFS-RT, OSRM/Valhalla, alertas de voz.
+- **Cambios archivados y sincronizados en `openspec/specs/`:**
+  - `openspec/changes/archive/2026-12-18-03-modulo-particular/` — Viajes particulares, mascotas y cupos atómicos.
+  - `openspec/changes/archive/2026-12-18-04-reportes-y-chat-ia/` — Reportes Waze y Chat IA.
+
+### Resumen rápido de skills de OpenSpec
+
+| Situación | Antigravity | Codex | Claude Code |
 | :--- | :--- | :--- | :--- |
-| Empezar a programar un módulo (`01`, `02`, `03`, `04`) | `/openspec-apply-change <cambio>` | `$openspec-apply-change <cambio>` | Backend (capas 1, 2, 3, 5) y Frontend (capa 4) |
-| Dudas o análisis antes de tocar código | `/openspec-explore` | `$openspec-explore` | Cualquiera de los dos |
-| Cambió un requisito o diseño durante el desarrollo | `/openspec-update-change` | `$openspec-update-change` | Quien proponga el ajuste (coordinando antes) |
-| Terminaron Backend + Frontend de un cambio y ya está en `main` | `/openspec-archive-change <cambio>` | `$openspec-archive-change <cambio>` | Uno de los dos en `main` tras el merge |
-| Crear una funcionalidad nueva fuera de los 4 cambios actuales | `/openspec-propose` | `$openspec-propose` | Cuando se acuerde un nuevo módulo post-MVP |
-
+| Aplicar tareas de un cambio | `/openspec-apply-change <cambio>` | `$openspec-apply-change <cambio>` | Seguir `.agents/skills/openspec-apply-change/SKILL.md` |
+| Explorar dudas antes de programar | `/openspec-explore` | `$openspec-explore` | Seguir `.agents/skills/openspec-explore/SKILL.md` |
+| Actualizar diseño o requisito acordado | `/openspec-update-change` | `$openspec-update-change` | Seguir `.agents/skills/openspec-update-change/SKILL.md` |
+| Proponer un cambio nuevo post-MVP | `/openspec-propose` | `$openspec-propose` | Seguir `.agents/skills/openspec-propose/SKILL.md` |
+| Archivar un cambio completo (solo en `main` tras acuerdo del equipo) | `/openspec-archive-change <cambio>` | `$openspec-archive-change <cambio>` | Seguir `.agents/skills/openspec-archive-change/SKILL.md` |

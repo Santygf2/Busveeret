@@ -1,10 +1,10 @@
 import 'package:busveeret_app/app/tema/tema_busveeret.dart';
+import 'package:busveeret_app/modulos/conductor_particular/presentacion/pantallas/pantalla_conductor_particular.dart';
 import 'package:busveeret_app/modulos/particulares/datos/repositorio_particulares.dart';
-import 'package:busveeret_app/modulos/particulares/datos/selector_carnet_mascota.dart';
 import 'package:busveeret_app/modulos/particulares/modelos/modelos_particulares.dart';
-import 'package:busveeret_app/modulos/particulares/presentacion/pantallas/pantalla_conductor_particular.dart';
-import 'package:busveeret_app/modulos/particulares/presentacion/pantallas/pantalla_pasajero_particular.dart';
-import 'package:busveeret_app/modulos/particulares/presentacion/pantallas/pantalla_registro_mascota.dart';
+import 'package:busveeret_app/modulos/pasajero/datos/selector_carnet_mascota.dart';
+import 'package:busveeret_app/modulos/pasajero/presentacion/pantallas/pantalla_pasajero_particular.dart';
+import 'package:busveeret_app/modulos/pasajero/presentacion/pantallas/pantalla_registro_mascota.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';

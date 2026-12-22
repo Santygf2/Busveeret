@@ -1,6 +1,7 @@
 import 'package:busveeret_app/app/aplicacion_busveeret.dart';
+import 'package:busveeret_app/app/rutas/enrutador_app.dart';
 import 'package:busveeret_app/modulos/autenticacion/datos/repositorio_autenticacion.dart';
-import 'package:busveeret_app/modulos/autenticacion/datos/selector_archivo_certificado.dart';
+import 'package:busveeret_app/modulos/conductor_particular/datos/selector_archivo_certificado.dart';
 import 'package:busveeret_app/modulos/autenticacion/estado/controlador_sesion.dart';
 import 'package:busveeret_app/modulos/autenticacion/modelos/modelos_autenticacion.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,7 @@ class _SelectorArchivoPrueba implements SelectorArchivoCertificado {
 Widget _construirAppPruebas() {
   return ProviderScope(
     overrides: [
+      proveedorMostrarSplash.overrideWithValue(false),
       proveedorRepositorioAutenticacion.overrideWithValue(
         RepositorioAutenticacionSimulado(retardoSimulado: Duration.zero),
       ),

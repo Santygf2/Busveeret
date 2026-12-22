@@ -25,7 +25,23 @@ class PantallaPanelUsuario extends ConsumerWidget {
         sesion?.rolActivo == RolUsuario.conductorParticular;
 
     return Scaffold(
-      body: SafeArea(
+      backgroundColor: tema.brightness == Brightness.dark
+          ? const Color(0xFF040B16)
+          : tema.scaffoldBackgroundColor,
+      body: Container(
+        decoration: tema.brightness == Brightness.dark
+            ? const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF071428),
+                    Color(0xFF040B16),
+                  ],
+                ),
+              )
+            : null,
+        child: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
@@ -85,7 +101,7 @@ class PantallaPanelUsuario extends ConsumerWidget {
                     BotonAccionBusveeret(
                       etiqueta: 'Ver buses en tiempo real',
                       icono: Icons.directions_bus_rounded,
-                      alPresionar: () => context.push(RutasApp.pasajeroBuses),
+                      alPresionar: () => context.go(RutasApp.pasajeroBuses),
                     ),
                     const SizedBox(height: 10),
                     BotonAccionBusveeret(
@@ -93,7 +109,7 @@ class PantallaPanelUsuario extends ConsumerWidget {
                       variante: VarianteBotonBusveeret.secundario,
                       icono: Icons.directions_car_outlined,
                       alPresionar: () =>
-                          context.push(RutasApp.pasajeroParticular),
+                          context.go(RutasApp.pasajeroParticular),
                     ),
                     const SizedBox(height: 10),
                     BotonAccionBusveeret(
@@ -108,7 +124,7 @@ class PantallaPanelUsuario extends ConsumerWidget {
                       variante: VarianteBotonBusveeret.secundario,
                       icono: Icons.chat_bubble_outline_rounded,
                       alPresionar: () =>
-                          context.push(RutasApp.chatIaTransporte),
+                          context.go(RutasApp.chatIaTransporte),
                     ),
                   ] else ...[
                     const SizedBox(height: 16),
@@ -136,6 +152,7 @@ class PantallaPanelUsuario extends ConsumerWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
