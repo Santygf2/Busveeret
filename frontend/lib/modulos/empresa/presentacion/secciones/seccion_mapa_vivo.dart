@@ -1,63 +1,214 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
-import '../../../flota_bus/presentacion/widgets/mapa_busveeret_osm.dart';
+import '../../dominio/geometria_ruta.dart';
+import '../widgets/ficha_bus_empresa.dart';
+import '../widgets/mapa_flota_empresa.dart';
+import '../widgets/movimiento_empresa.dart';
 
-/// Pestaña "Mapa vivo" del panel de flota: mapa con buses y lista de viajes.
-class SeccionMapaVivo extends StatelessWidget {
-  const SeccionMapaVivo({super.key, required this.viajes, required this.rutas});
+/// Pestaña "Mapa vivo": mapa de la flota, ficha del bus y lista de viajes.
+class SeccionMapaVivo extends StatefulWidget {
+  const SeccionMapaVivo({
+    super.key,
+    required this.viajes,
+    required this.rutas,
+    required this.conductores,
+    required this.ahora,
+    this.actualizadoEn,
+    this.errorEnVivo,
+  });
 
   final List<ViajeBusActivo> viajes;
   final List<RutaBus> rutas;
+  final List<ConductorBus> conductores;
+  final DateTime ahora;
+  final DateTime? actualizadoEn;
+  final String? errorEnVivo;
+
+  @override
+  State<SeccionMapaVivo> createState() => _SeccionMapaVivoState();
+}
+
+class _SeccionMapaVivoState extends State<SeccionMapaVivo> {
+  String? _seleccionadoId;
+
+  void _seleccionar(String? id) {
+    setState(() => _seleccionadoId = id == _seleccionadoId ? null : id);
+  }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    final marcadores = viajes.map((v) {
-      final ruta = rutas.where((r) => r.id == v.rutaId);
-      final nombre = ruta.isNotEmpty
-          ? ruta.first.nombre.split(' ').take(2).join(' ')
-          : v.rutaId;
-      return MarcadorBusMapa(
-        viajeId: v.id,
-        etiqueta: nombre,
-        coordenada: CoordenadaGeo(latitud: v.latitud, longitud: v.longitud),
-      );
-    }).toList();
-
-    final rutaDestacada = rutas.isNotEmpty
-        ? rutas.first.geometriaVigente
-        : const <CoordenadaGeo>[];
-    final paradasDestacadas = rutas.isNotEmpty && rutas.first.usaParadas
-        ? rutas.first.paradas
-        : const <ParadaBus>[];
+    final rutasPorId = {for (final r in widget.rutas) r.id: r};
+    final conductoresPorId = {for (final c in widget.conductores) c.id: c};
+    final seleccionado = widget.viajes
+        .where((v) => v.id == _seleccionadoId)
+        .firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MapaBusveeretOsm(
-          centro: const CoordenadaGeo(latitud: 3.4400, longitud: -76.5320),
-          buses: marcadores,
-          rutaResaltada: rutaDestacada,
-          paradas: paradasDestacadas,
-          altura: 250,
+        MapaFlotaEmpresa(
+          viajes: widget.viajes,
+          rutas: widget.rutas,
+          ahora: widget.ahora,
+          seleccionadoId: seleccionado?.id,
+          alSeleccionar: (id) => setState(() => _seleccionadoId = id),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
+        _EstadoEnVivo(
+          actualizadoEn: widget.actualizadoEn,
+          ahora: widget.ahora,
+          error: widget.errorEnVivo,
+        ),
+        AnimatedSize(
+          duration: MovimientoEmpresa.duracion(context, MovimientoEmpresa.paso),
+          curve: MovimientoEmpresa.salida,
+          alignment: Alignment.topCenter,
+          child: seleccionado == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: FichaBusEmpresa(
+                    key: ValueKey(seleccionado.id),
+                    viaje: seleccionado,
+                    ruta: rutasPorId[seleccionado.rutaId],
+                    conductor: conductoresPorId[seleccionado.conductorId],
+                    ahora: widget.ahora,
+                    alCerrar: () => setState(() => _seleccionadoId = null),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 18),
         Text(
-          'Buses transmitiendo telemetría (${viajes.length})',
+          'Buses en ruta (${widget.viajes.length})',
           style: tema.textTheme.titleMedium,
         ),
-        const SizedBox(height: 8),
-        if (viajes.isEmpty)
-          Text(
-            'No hay buses en ruta en este momento.',
-            style: tema.textTheme.bodyMedium,
+        const SizedBox(height: 4),
+        if (widget.viajes.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              'No hay buses en ruta ahora. Cuando un conductor inicie su '
+              'recorrido, aparece aquí y en el mapa.',
+              style: tema.textTheme.bodyMedium,
+            ),
           )
         else
-          for (var i = 0; i < viajes.length; i++) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+          for (final viaje in widget.viajes)
+            _FilaBus(
+              key: ValueKey(viaje.id),
+              viaje: viaje,
+              ruta: rutasPorId[viaje.rutaId],
+              conductor: conductoresPorId[viaje.conductorId],
+              ahora: widget.ahora,
+              seleccionado: viaje.id == _seleccionadoId,
+              alTocar: () => _seleccionar(viaje.id),
+            ),
+      ],
+    );
+  }
+}
+
+class _EstadoEnVivo extends StatelessWidget {
+  const _EstadoEnVivo({
+    required this.actualizadoEn,
+    required this.ahora,
+    this.error,
+  });
+
+  final DateTime? actualizadoEn;
+  final DateTime ahora;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final conError = error != null;
+    final color = conError
+        ? ColoresBusveeret.alertaRoja
+        : ColoresBusveeret.operacionVerde;
+    final texto = conError
+        ? 'Sin conexión con el tablero. Reintentando…'
+        : actualizadoEn == null
+        ? 'Conectando con la flota…'
+        : 'En vivo · actualizado ${EtiquetasFlota.haceCuanto(actualizadoEn!, ahora)}';
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              texto,
+              style: tema.textTheme.labelMedium?.copyWith(
+                color: conError ? color : tema.textTheme.bodyMedium?.color,
+              ),
+            ),
+          ),
+          Text(
+            'Toca un bus para ver su ficha',
+            style: tema.textTheme.labelSmall?.copyWith(
+              color: tema.textTheme.bodyMedium?.color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FilaBus extends StatelessWidget {
+  const _FilaBus({
+    super.key,
+    required this.viaje,
+    required this.ahora,
+    required this.seleccionado,
+    required this.alTocar,
+    this.ruta,
+    this.conductor,
+  });
+
+  final ViajeBusActivo viaje;
+  final RutaBus? ruta;
+  final ConductorBus? conductor;
+  final DateTime ahora;
+  final bool seleccionado;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final sinSenal = EtiquetasFlota.sinSenal(viaje, ahora);
+    final codigo = EtiquetasFlota.codigoRuta(ruta?.nombre ?? viaje.rutaId);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: PresionableEmpresa(
+        child: Material(
+          color: seleccionado
+              ? ColoresBusveeret.operacionVerde.withValues(alpha: 0.08)
+              : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: seleccionado
+                  ? ColoresBusveeret.operacionVerde.withValues(alpha: 0.6)
+                  : tema.colorScheme.outline,
+            ),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: alTocar,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
                   Expanded(
@@ -65,26 +216,35 @@ class SeccionMapaVivo extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Viaje ${viajes[i].id}',
+                          conductor?.nombre ?? 'Conductor ${viaje.conductorId}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: tema.textTheme.titleMedium,
                         ),
+                        const SizedBox(height: 2),
                         Text(
-                          'Ruta ${viajes[i].rutaId} · ${viajes[i].velocidadKmh.toStringAsFixed(0)} km/h',
+                          '$codigo · ${viaje.velocidadKmh.toStringAsFixed(0)} km/h · '
+                          '${GeometriaRuta.puntoCardinal(viaje.rumboGrados)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: tema.textTheme.bodyMedium,
                         ),
                       ],
                     ),
                   ),
-                  const InsigniaEstado(
-                    texto: 'En ruta',
-                    tono: TonoInsigniaEstado.activo,
+                  const SizedBox(width: 8),
+                  InsigniaEstado(
+                    texto: sinSenal ? 'Sin señal' : 'En ruta',
+                    tono: sinSenal
+                        ? TonoInsigniaEstado.pendiente
+                        : TonoInsigniaEstado.activo,
                   ),
                 ],
               ),
             ),
-            if (i < viajes.length - 1) const Divider(),
-          ],
-      ],
+          ),
+        ),
+      ),
     );
   }
 }

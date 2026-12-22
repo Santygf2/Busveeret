@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,9 +12,9 @@ import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
-import '../../../flota_bus/datos/repositorio_flota_bus.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../../datos/repositorio_conductores_empresa.dart';
+import '../../datos/repositorio_monitoreo_empresa.dart';
 import '../../datos/repositorio_rutas_empresa.dart';
 import '../secciones/seccion_conductores.dart';
 import '../secciones/seccion_mapa_vivo.dart';
@@ -46,10 +48,48 @@ class _PantallaDashboardEmpresaState
   bool _procesando = false;
   String? _error;
 
+  // Mapa en vivo: el tablero se vuelve a pedir cada pocos segundos.
+  Timer? _pulsoEnVivo;
+  DateTime _ahora = DateTime.now();
+  DateTime? _actualizadoEn;
+  String? _errorEnVivo;
+
   @override
   void initState() {
     super.initState();
     _cargarTodo();
+    _pulsoEnVivo = Timer.periodic(
+      RepositorioMonitoreoEmpresa.intervalo,
+      (_) => _refrescarEnVivo(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulsoEnVivo?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refrescarEnVivo() async {
+    if (_cargando || !mounted) return;
+    try {
+      final tablero = await ref
+          .read(proveedorRepositorioMonitoreoEmpresa)
+          .obtenerTablero();
+      if (!mounted) return;
+      setState(() {
+        _tablero = tablero;
+        _ahora = DateTime.now();
+        _actualizadoEn = _ahora;
+        _errorEnVivo = null;
+      });
+    } on ExcepcionApi catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _ahora = DateTime.now();
+        _errorEnVivo = e.mensaje;
+      });
+    }
   }
 
   Future<void> _cargarTodo() async {
@@ -60,8 +100,9 @@ class _PantallaDashboardEmpresaState
       _error = null;
     });
     try {
-      final repo = ref.read(proveedorRepositorioFlotaBus);
-      final tablero = await repo.obtenerTableroFlota();
+      final tablero = await ref
+          .read(proveedorRepositorioMonitoreoEmpresa)
+          .obtenerTablero();
       final conductores = await ref
           .read(proveedorRepositorioConductoresEmpresa)
           .listar();
@@ -69,6 +110,9 @@ class _PantallaDashboardEmpresaState
       if (!mounted) return;
       setState(() {
         _tablero = tablero;
+        _ahora = DateTime.now();
+        _actualizadoEn = _ahora;
+        _errorEnVivo = null;
         _conductores = conductores;
         _rutas = rutas;
       });
@@ -298,6 +342,10 @@ class _PantallaDashboardEmpresaState
                         viajes:
                             _tablero?.viajesActivos ?? const <ViajeBusActivo>[],
                         rutas: _rutas,
+                        conductores: _conductores,
+                        ahora: _ahora,
+                        actualizadoEn: _actualizadoEn,
+                        errorEnVivo: _errorEnVivo,
                       ),
                       _SeccionEmpresa.conductores => SeccionConductores(
                         conductores: _conductores,

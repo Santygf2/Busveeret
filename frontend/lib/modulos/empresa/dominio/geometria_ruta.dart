@@ -1,0 +1,147 @@
+import 'dart:math' as math;
+
+import '../../flota_bus/modelos/modelos_flota_bus.dart';
+
+/// Posición sobre un trazado: el punto, el rumbo del tramo y lo recorrido.
+typedef PuntoEnRuta = ({
+  CoordenadaGeo punto,
+  double rumboGrados,
+  double metrosDesdeInicio,
+});
+
+/// Cálculos geográficos sobre trazados de ruta (escala de ciudad).
+abstract final class GeometriaRuta {
+  static const double _radioTierra = 6371000.0;
+
+  static double metrosEntre(CoordenadaGeo a, CoordenadaGeo b) {
+    double rad(double g) => g * math.pi / 180;
+    final dLat = rad(b.latitud - a.latitud);
+    final dLon = rad(b.longitud - a.longitud);
+    final h =
+        math.pow(math.sin(dLat / 2), 2) +
+        math.cos(rad(a.latitud)) *
+            math.cos(rad(b.latitud)) *
+            math.pow(math.sin(dLon / 2), 2);
+    return 2 * _radioTierra * math.asin(math.sqrt(h));
+  }
+
+  static double longitudMetros(List<CoordenadaGeo> linea) {
+    var total = 0.0;
+    for (var i = 1; i < linea.length; i++) {
+      total += metrosEntre(linea[i - 1], linea[i]);
+    }
+    return total;
+  }
+
+  /// Rumbo de [a] hacia [b] en grados (0 = norte, 90 = oriente).
+  static double rumbo(CoordenadaGeo a, CoordenadaGeo b) {
+    final escala = math.cos(a.latitud * math.pi / 180);
+    final dx = (b.longitud - a.longitud) * escala;
+    final dy = b.latitud - a.latitud;
+    final grados = math.atan2(dx, dy) * 180 / math.pi;
+    return (grados + 360) % 360;
+  }
+
+  /// Metros recorridos hasta la proyección de [punto] sobre [linea].
+  static double proyectar(CoordenadaGeo punto, List<CoordenadaGeo> linea) {
+    if (linea.length < 2) return 0;
+    final escala = math.cos(punto.latitud * math.pi / 180);
+    ({double x, double y}) plano(CoordenadaGeo c) =>
+        (x: c.longitud * escala, y: c.latitud);
+
+    final p = plano(punto);
+    var mejorDistancia = double.infinity;
+    var mejorRecorrido = 0.0;
+    var acumulado = 0.0;
+    for (var i = 1; i < linea.length; i++) {
+      final a = plano(linea[i - 1]);
+      final b = plano(linea[i]);
+      final dx = b.x - a.x;
+      final dy = b.y - a.y;
+      final largo2 = dx * dx + dy * dy;
+      final t = largo2 == 0
+          ? 0.0
+          : (((p.x - a.x) * dx + (p.y - a.y) * dy) / largo2).clamp(0.0, 1.0);
+      final cx = a.x + dx * t;
+      final cy = a.y + dy * t;
+      final d = (p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy);
+      final tramo = metrosEntre(linea[i - 1], linea[i]);
+      if (d < mejorDistancia) {
+        mejorDistancia = d;
+        mejorRecorrido = acumulado + tramo * t;
+      }
+      acumulado += tramo;
+    }
+    return mejorRecorrido;
+  }
+
+  /// Punto que está a [metros] del inicio de [linea] (acotado a sus extremos).
+  static PuntoEnRuta puntoA(List<CoordenadaGeo> linea, double metros) {
+    if (linea.length < 2) {
+      final unico = linea.isEmpty
+          ? const CoordenadaGeo(latitud: 0, longitud: 0)
+          : linea.first;
+      return (punto: unico, rumboGrados: 0, metrosDesdeInicio: 0);
+    }
+    var restante = math.max(0.0, metros);
+    var recorrido = 0.0;
+    for (var i = 1; i < linea.length; i++) {
+      final a = linea[i - 1];
+      final b = linea[i];
+      final tramo = metrosEntre(a, b);
+      if (restante <= tramo || i == linea.length - 1) {
+        final t = tramo == 0 ? 0.0 : (restante / tramo).clamp(0.0, 1.0);
+        return (
+          punto: CoordenadaGeo(
+            latitud: a.latitud + (b.latitud - a.latitud) * t,
+            longitud: a.longitud + (b.longitud - a.longitud) * t,
+          ),
+          rumboGrados: rumbo(a, b),
+          metrosDesdeInicio: recorrido + tramo * t,
+        );
+      }
+      restante -= tramo;
+      recorrido += tramo;
+    }
+    return (punto: linea.last, rumboGrados: 0, metrosDesdeInicio: recorrido);
+  }
+
+  /// Próxima parada por delante de [posicion] sobre [linea], con la distancia
+  /// que falta. `null` si no hay paradas por delante.
+  static ({ParadaBus parada, double metros})? proximaParada(
+    CoordenadaGeo posicion,
+    List<CoordenadaGeo> linea,
+    List<ParadaBus> paradas,
+  ) {
+    if (linea.length < 2 || paradas.isEmpty) return null;
+    final avance = proyectar(posicion, linea);
+    ({ParadaBus parada, double metros})? mejor;
+    for (final parada in paradas) {
+      final enRuta = proyectar(
+        CoordenadaGeo(latitud: parada.latitud, longitud: parada.longitud),
+        linea,
+      );
+      final faltan = enRuta - avance;
+      if (faltan > 15 && (mejor == null || faltan < mejor.metros)) {
+        mejor = (parada: parada, metros: faltan);
+      }
+    }
+    return mejor;
+  }
+
+  /// Punto cardinal en español para un rumbo ("Sur", "Nororiente"...).
+  static String puntoCardinal(double grados) {
+    const nombres = [
+      'Norte',
+      'Nororiente',
+      'Oriente',
+      'Suroriente',
+      'Sur',
+      'Suroccidente',
+      'Occidente',
+      'Noroccidente',
+    ];
+    final indice = (((grados % 360) + 22.5) ~/ 45) % 8;
+    return nombres[indice];
+  }
+}
