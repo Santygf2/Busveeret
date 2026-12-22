@@ -1,25 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/tema/colores_busveeret.dart';
+import '../../../../app/tema/tipografia_busveeret.dart';
 import '../../../../nucleo/validadores/validadores_formulario.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
+import '../widgets/aviso_empresa.dart';
+import '../widgets/movimiento_empresa.dart';
+import '../widgets/trazado_ruta.dart';
 
-/// Pestaña "Rutas" del panel de flota: creación de rutas y desvíos temporales.
+/// Pestaña "Rutas" del panel de flota: rutas, edición y desvíos temporales.
 class SeccionRutas extends StatelessWidget {
   const SeccionRutas({
     super.key,
     required this.rutas,
+    required this.conductores,
     required this.procesando,
     required this.alCrear,
-    required this.alAlternarDesvio,
+    required this.alEditar,
+    required this.alActivarDesvio,
+    required this.alRestaurar,
   });
 
   final List<RutaBus> rutas;
+  final List<ConductorBus> conductores;
   final bool procesando;
   final VoidCallback alCrear;
-  final ValueChanged<RutaBus> alAlternarDesvio;
+  final ValueChanged<RutaBus> alEditar;
+  final void Function(RutaBus ruta, String motivo) alActivarDesvio;
+  final ValueChanged<RutaBus> alRestaurar;
 
   @override
   Widget build(BuildContext context) {
@@ -27,69 +37,304 @@ class SeccionRutas extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BotonAccionBusveeret(
-          etiqueta: 'Crear ruta de bus',
-          icono: Icons.alt_route_rounded,
-          cargando: procesando,
-          alPresionar: alCrear,
+        PresionableEmpresa(
+          child: BotonAccionBusveeret(
+            etiqueta: 'Crear ruta de bus',
+            icono: Icons.alt_route_rounded,
+            cargando: procesando,
+            alPresionar: alCrear,
+          ),
         ),
         const SizedBox(height: 16),
-        const Divider(),
-        for (var i = 0; i < rutas.length; i++) ...[
+        if (rutas.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            child: Text(
+              'Aún no tienes rutas. Crea la primera trazando su recorrido.',
+              textAlign: TextAlign.center,
+              style: tema.textTheme.bodyMedium,
+            ),
+          ),
+        for (final ruta in rutas) ...[
+          _FichaRuta(
+            key: ValueKey(ruta.id),
+            ruta: ruta,
+            conductoresAsignados: conductores
+                .where((c) => c.activo && c.rutaHabitualId == ruta.id)
+                .length,
+            procesando: procesando,
+            alEditar: () => alEditar(ruta),
+            alActivarDesvio: (motivo) => alActivarDesvio(ruta, motivo),
+            alRestaurar: () => alRestaurar(ruta),
+          ),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+}
+
+class _FichaRuta extends StatefulWidget {
+  const _FichaRuta({
+    super.key,
+    required this.ruta,
+    required this.conductoresAsignados,
+    required this.procesando,
+    required this.alEditar,
+    required this.alActivarDesvio,
+    required this.alRestaurar,
+  });
+
+  final RutaBus ruta;
+  final int conductoresAsignados;
+  final bool procesando;
+  final VoidCallback alEditar;
+  final ValueChanged<String> alActivarDesvio;
+  final VoidCallback alRestaurar;
+
+  @override
+  State<_FichaRuta> createState() => _FichaRutaState();
+}
+
+class _FichaRutaState extends State<_FichaRuta> {
+  static const String _otroMotivo = 'Otro motivo';
+  static const List<String> _motivos = [
+    'Cierre vial por evento urbano',
+    'Obras en la vía',
+    'Accidente de tránsito',
+    'Manifestación o bloqueo',
+    'Ciclovía dominical',
+    _otroMotivo,
+  ];
+
+  String _motivo = _motivos.first;
+  final _otroCtrl = TextEditingController();
+  String? _errorMotivo;
+
+  @override
+  void dispose() {
+    _otroCtrl.dispose();
+    super.dispose();
+  }
+
+  void _activar() {
+    final motivo = _motivo == _otroMotivo ? _otroCtrl.text.trim() : _motivo;
+    if (motivo.length < 4) {
+      setState(() => _errorMotivo = 'Escribe el motivo para los pasajeros.');
+      return;
+    }
+    setState(() => _errorMotivo = null);
+    widget.alActivarDesvio(motivo);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final ruta = widget.ruta;
+    final colorSecundario =
+        tema.textTheme.bodyMedium?.color ?? tema.colorScheme.onSurface;
+
+    return Material(
+      color: tema.colorScheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: ruta.tieneDesvioActivo
+              ? ColoresBusveeret.turnoAmbar.withValues(alpha: 0.55)
+              : tema.colorScheme.outline,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            VistaTrazadoRuta(ruta: ruta),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(rutas[i].nombre, style: tema.textTheme.titleMedium),
-                    InsigniaEstado(
-                      texto: rutas[i].tieneDesvioActivo
-                          ? 'Desvío activo'
-                          : (rutas[i].usaParadas
-                                ? 'Paradas oficiales'
-                                : 'Abordaje libre'),
-                      tono: rutas[i].tieneDesvioActivo
-                          ? TonoInsigniaEstado.pendiente
-                          : TonoInsigniaEstado.informativo,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${rutas[i].origen} a ${rutas[i].destino} · ${ValidadoresFormulario.formatearCop(rutas[i].tarifaCop)} · ${rutas[i].duracionEstimadaMin} min',
-                  style: tema.textTheme.bodyMedium,
-                ),
-                if (rutas[i].tieneDesvioActivo &&
-                    rutas[i].desvioActivo != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    'Motivo desvío: ${rutas[i].desvioActivo!.motivo}',
-                    style: tema.textTheme.bodyMedium?.copyWith(
-                      color: ColoresBusveeret.turnoAmbar,
-                    ),
+                Expanded(
+                  child: Text(
+                    ruta.nombre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: tema.textTheme.titleMedium,
                   ),
-                ],
-                const SizedBox(height: 10),
-                BotonAccionBusveeret(
-                  etiqueta: rutas[i].tieneDesvioActivo
-                      ? 'Restaurar ruta habitual'
-                      : 'Activar desvío temporal',
-                  variante: VarianteBotonBusveeret.secundario,
-                  cargando: procesando,
-                  alPresionar: () => alAlternarDesvio(rutas[i]),
+                ),
+                const SizedBox(width: 8),
+                InsigniaEstado(
+                  texto: ruta.tieneDesvioActivo
+                      ? 'Desvío activo'
+                      : (ruta.usaParadas
+                            ? 'Paradas oficiales'
+                            : 'Abordaje libre'),
+                  tono: ruta.tieneDesvioActivo
+                      ? TonoInsigniaEstado.pendiente
+                      : TonoInsigniaEstado.informativo,
                 ),
               ],
             ),
+            const SizedBox(height: 4),
+            Text(
+              '${ruta.origen} → ${ruta.destino}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: tema.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _Dato(
+                  icono: Icons.payments_outlined,
+                  texto: ValidadoresFormulario.formatearCop(ruta.tarifaCop),
+                ),
+                _Dato(
+                  icono: Icons.schedule_rounded,
+                  texto: '${ruta.duracionEstimadaMin} min',
+                ),
+                _Dato(
+                  icono: Icons.straighten_rounded,
+                  texto: MedidasTrazado.longitudTexto(ruta.geometria),
+                ),
+                if (ruta.usaParadas)
+                  _Dato(
+                    icono: Icons.place_outlined,
+                    texto: '${ruta.paradas.length} paradas',
+                  ),
+                _Dato(
+                  icono: Icons.badge_outlined,
+                  texto: widget.conductoresAsignados == 1
+                      ? '1 conductor'
+                      : '${widget.conductoresAsignados} conductores',
+                  alerta: widget.conductoresAsignados == 0,
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            if (ruta.tieneDesvioActivo) ...[
+              AvisoEmpresa(
+                texto:
+                    'Motivo: ${ruta.desvioActivo?.motivo ?? 'Desvío operativo'}. '
+                    'Conductores y pasajeros ya ven el recorrido alterno.',
+                tono: TonoAvisoEmpresa.informativo,
+              ),
+              const SizedBox(height: 10),
+              BotonAccionBusveeret(
+                etiqueta: 'Restaurar ruta habitual',
+                variante: VarianteBotonBusveeret.secundario,
+                icono: Icons.restore_rounded,
+                cargando: widget.procesando,
+                alPresionar: widget.alRestaurar,
+              ),
+            ] else ...[
+              Text(
+                'Motivo si hay desvío',
+                style: tema.textTheme.labelMedium?.copyWith(
+                  color: colorSecundario,
+                ),
+              ),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                initialValue: _motivo,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(14),
+                dropdownColor: tema.colorScheme.surface,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  prefixIcon: Icon(Icons.report_outlined, size: 19),
+                ),
+                onChanged: widget.procesando
+                    ? null
+                    : (m) => setState(() {
+                        _motivo = m ?? _motivos.first;
+                        _errorMotivo = null;
+                      }),
+                items: [
+                  for (final m in _motivos)
+                    DropdownMenuItem(
+                      value: m,
+                      child: Text(
+                        m,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+              if (_motivo == _otroMotivo) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _otroCtrl,
+                  maxLength: 80,
+                  decoration: InputDecoration(
+                    hintText: 'Ej.: Partido en el Pascual Guerrero',
+                    errorText: _errorMotivo,
+                    isDense: true,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              BotonAccionBusveeret(
+                etiqueta: 'Activar desvío temporal',
+                variante: VarianteBotonBusveeret.secundario,
+                icono: Icons.fork_right_rounded,
+                cargando: widget.procesando,
+                alPresionar: _activar,
+              ),
+            ],
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: widget.procesando ? null : widget.alEditar,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Editar ruta'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Dato extends StatelessWidget {
+  const _Dato({required this.icono, required this.texto, this.alerta = false});
+
+  final IconData icono;
+  final String texto;
+  final bool alerta;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final color = alerta
+        ? ColoresBusveeret.turnoAmbar
+        : (tema.textTheme.bodyMedium?.color ?? tema.colorScheme.onSurface);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: tema.colorScheme.outline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 14, color: color),
+          const SizedBox(width: 5),
+          Text(
+            texto,
+            style: TipografiaBusveeret.credencialTabular(
+              color: alerta ? color : tema.colorScheme.onSurface,
+              tamano: 13,
+            ),
           ),
-          if (i < rutas.length - 1) const Divider(),
         ],
-      ],
+      ),
     );
   }
 }

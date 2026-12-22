@@ -13,12 +13,13 @@ import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../../flota_bus/datos/repositorio_flota_bus.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../../datos/repositorio_conductores_empresa.dart';
+import '../../datos/repositorio_rutas_empresa.dart';
 import '../secciones/seccion_conductores.dart';
 import '../secciones/seccion_mapa_vivo.dart';
 import '../secciones/seccion_rutas.dart';
-import '../widgets/dialogo_nueva_ruta.dart';
 import '../widgets/franja_contadores_flota.dart';
 import '../widgets/hoja_conductor.dart';
+import '../widgets/hoja_ruta.dart';
 
 enum _SeccionEmpresa { mapaVivo, conductores, rutas }
 
@@ -64,7 +65,7 @@ class _PantallaDashboardEmpresaState
       final conductores = await ref
           .read(proveedorRepositorioConductoresEmpresa)
           .listar();
-      final rutas = await repo.listarRutas();
+      final rutas = await ref.read(proveedorRepositorioRutasEmpresa).listar();
       if (!mounted) return;
       setState(() {
         _tablero = tablero;
@@ -164,91 +165,50 @@ class _PantallaDashboardEmpresaState
     }
   }
 
-  Future<void> _abrirDialogoNuevaRuta() async {
-    final datos = await showDialog<DatosNuevaRuta>(
-      context: context,
-      builder: (_) => const DialogoNuevaRuta(),
+  Future<void> _abrirHojaRuta([RutaBus? ruta]) async {
+    final repo = ref.read(proveedorRepositorioRutasEmpresa);
+    String? nombreGuardado;
+    final guardado = await HojaRuta.mostrar(
+      context,
+      ruta: ruta,
+      alGuardar: (datos) async {
+        if (ruta == null) {
+          await repo.crear(datos);
+        } else {
+          await repo.actualizar(ruta, datos);
+        }
+        nombreGuardado = datos.nombre;
+      },
     );
-    if (datos == null) return;
-
-    setState(() {
-      _procesando = true;
-      _error = null;
-    });
-    try {
-      const trazadoBase = [
-        CoordenadaGeo(latitud: 3.4700, longitud: -76.5200),
-        CoordenadaGeo(latitud: 3.4400, longitud: -76.5300),
-        CoordenadaGeo(latitud: 3.3950, longitud: -76.5350),
-      ];
-      final paradas = datos.usaParadas
-          ? [
-              ParadaBus(
-                nombre: 'Parada ${datos.origen}',
-                latitud: 3.4700,
-                longitud: -76.5200,
-                orden: 1,
-              ),
-              ParadaBus(
-                nombre: 'Parada ${datos.destino}',
-                latitud: 3.3950,
-                longitud: -76.5350,
-                orden: 2,
-              ),
-            ]
-          : const <ParadaBus>[];
-
-      await ref
-          .read(proveedorRepositorioFlotaBus)
-          .crearRuta(
-            nombre: datos.nombre,
-            origen: datos.origen,
-            destino: datos.destino,
-            tarifaCop: datos.tarifa,
-            duracionEstimadaMin: datos.duracion,
-            usaParadas: datos.usaParadas,
-            geometria: trazadoBase,
-            paradas: paradas,
-          );
-      await _cargarTodo();
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Ruta ${datos.nombre} creada.')));
-    } on ExcepcionApi catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.mensaje);
-    } finally {
-      if (mounted) {
-        setState(() => _procesando = false);
-      }
-    }
+    if (guardado != true || !mounted) return;
+    await _cargarTodo();
+    if (!mounted) return;
+    _avisar(
+      ruta == null
+          ? 'Ruta creada: $nombreGuardado.'
+          : 'Cambios de $nombreGuardado guardados.',
+    );
   }
 
-  Future<void> _alternarDesvio(RutaBus ruta) async {
-    final activar = !ruta.tieneDesvioActivo;
+  Future<void> _configurarDesvio(
+    RutaBus ruta, {
+    required bool activar,
+    String motivo = '',
+  }) async {
     setState(() {
       _procesando = true;
       _error = null;
     });
     try {
       await ref
-          .read(proveedorRepositorioFlotaBus)
-          .configurarDesvio(
-            rutaId: ruta.id,
-            activo: activar,
-            motivo: activar ? 'Cierre vial por evento urbano' : '',
-          );
+          .read(proveedorRepositorioRutasEmpresa)
+          .configurarDesvio(ruta, activo: activar, motivo: motivo);
       await _cargarTodo();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            activar
-                ? 'Desvío temporal publicado en ${ruta.nombre}.'
-                : 'Ruta habitual restaurada en ${ruta.nombre}.',
-          ),
-        ),
+      _avisar(
+        activar
+            ? 'Desvío temporal publicado en ${ruta.nombre}.'
+            : 'Ruta habitual restaurada en ${ruta.nombre}.',
       );
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
@@ -352,9 +312,17 @@ class _PantallaDashboardEmpresaState
                       ),
                       _SeccionEmpresa.rutas => SeccionRutas(
                         rutas: _rutas,
+                        conductores: _conductores,
                         procesando: _procesando,
-                        alCrear: _abrirDialogoNuevaRuta,
-                        alAlternarDesvio: _alternarDesvio,
+                        alCrear: _abrirHojaRuta,
+                        alEditar: _abrirHojaRuta,
+                        alActivarDesvio: (ruta, motivo) => _configurarDesvio(
+                          ruta,
+                          activar: true,
+                          motivo: motivo,
+                        ),
+                        alRestaurar: (ruta) =>
+                            _configurarDesvio(ruta, activar: false),
                       ),
                     },
                   ],
