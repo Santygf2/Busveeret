@@ -156,12 +156,15 @@ class _PantallaRegistroEmpresaState
     return null;
   }
 
+  // Los límites de cada campo son los de `RegistrarEmpresaPeticion` en el
+  // backend; el correo usa el máximo de una dirección de correo (254).
   List<Widget> _camposDelPaso(int paso) {
     switch (paso) {
       case 0:
         return [
           CampoEntradaBusveeret(
             etiqueta: 'Razón social',
+            maximoCaracteres: 160,
             controlador: _razonSocialCtrl,
             textoSugerencia: 'Transportes del Valle S.A.S.',
             habilitado: !_cargando,
@@ -173,6 +176,7 @@ class _PantallaRegistroEmpresaState
           const SizedBox(height: 14),
           CampoEntradaBusveeret(
             etiqueta: 'NIT',
+            maximoCaracteres: 30,
             controlador: _nitCtrl,
             textoSugerencia: '900123456-7',
             usarCifrasTabulares: true,
@@ -186,6 +190,7 @@ class _PantallaRegistroEmpresaState
         return [
           CampoEntradaBusveeret(
             etiqueta: 'Correo corporativo',
+            maximoCaracteres: 254,
             controlador: _correoCtrl,
             textoSugerencia: 'admin@tuempresa.co',
             tipoTeclado: TextInputType.emailAddress,
@@ -195,6 +200,7 @@ class _PantallaRegistroEmpresaState
           const SizedBox(height: 14),
           CampoEntradaBusveeret(
             etiqueta: 'Teléfono de contacto',
+            maximoCaracteres: 25,
             controlador: _telefonoCtrl,
             textoSugerencia: '+573001112233',
             tipoTeclado: TextInputType.phone,
@@ -205,6 +211,7 @@ class _PantallaRegistroEmpresaState
           const SizedBox(height: 14),
           CampoEntradaBusveeret(
             etiqueta: 'Dirección de la sede principal',
+            maximoCaracteres: 200,
             controlador: _direccionCtrl,
             textoSugerencia: 'Calle 10 # 20-30, Cali',
             accionTeclado: TextInputAction.done,

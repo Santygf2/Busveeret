@@ -52,17 +52,25 @@ class ReciboPlanWompi extends StatelessWidget {
           const SizedBox(height: 6),
           const _LineaPunteada(),
           const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // El monto nunca se corta: si no cabe al lado de la etiqueta baja a
+          // su propia línea, y en pantallas mínimas se reduce un poco.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 12,
+            runSpacing: 2,
             children: [
-              Expanded(
-                child: Text('Total cada mes', style: tema.textTheme.bodyLarge),
-              ),
-              Text(
-                ValidadoresFormulario.formatearCop(montoCop),
-                style: TipografiaBusveeret.cifraDestacada(
-                  color: tema.colorScheme.onSurface,
-                  tamano: 30,
+              Text('Total cada mes', style: tema.textTheme.bodyLarge),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  ValidadoresFormulario.formatearCop(montoCop),
+                  maxLines: 1,
+                  style: TipografiaBusveeret.cifraDestacada(
+                    color: tema.colorScheme.onSurface,
+                    tamano: 30,
+                  ),
                 ),
               ),
             ],

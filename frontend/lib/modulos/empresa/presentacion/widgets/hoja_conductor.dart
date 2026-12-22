@@ -421,7 +421,6 @@ class _EditorTurno extends StatelessWidget {
               if (alQuitar != null)
                 IconButton(
                   tooltip: 'Quitar turno $numero',
-                  visualDensity: VisualDensity.compact,
                   onPressed: habilitado ? alQuitar : null,
                   icon: const Icon(Icons.close_rounded, size: 19),
                 ),

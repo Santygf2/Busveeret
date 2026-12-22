@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/rutas/rutas_app.dart';
 import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../nucleo/red/cliente_api.dart';
-import '../../../../nucleo/widgets/barra_segmentada_busveeret.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
@@ -22,6 +21,7 @@ import '../secciones/seccion_rutas.dart';
 import '../widgets/franja_contadores_flota.dart';
 import '../widgets/hoja_conductor.dart';
 import '../widgets/hoja_ruta.dart';
+import '../widgets/pestanas_panel_empresa.dart';
 
 enum _SeccionEmpresa { mapaVivo, conductores, rutas }
 
@@ -303,22 +303,22 @@ class _PantallaDashboardEmpresaState
                   if (_tablero != null)
                     FranjaContadoresFlota(tablero: _tablero!),
                   const SizedBox(height: 18),
-                  BarraSegmentadaBusveeret<_SeccionEmpresa>(
-                    opciones: const [
-                      OpcionSegmentada(
+                  PestanasPanelEmpresa<_SeccionEmpresa>(
+                    pestanas: const [
+                      PestanaPanelEmpresa(
                         valor: _SeccionEmpresa.mapaVivo,
                         etiqueta: 'Mapa vivo',
                       ),
-                      OpcionSegmentada(
+                      PestanaPanelEmpresa(
                         valor: _SeccionEmpresa.conductores,
                         etiqueta: 'Conductores',
                       ),
-                      OpcionSegmentada(
+                      PestanaPanelEmpresa(
                         valor: _SeccionEmpresa.rutas,
                         etiqueta: 'Rutas',
                       ),
                     ],
-                    valorSeleccionado: _seccion,
+                    seleccionada: _seccion,
                     alSeleccionar: (s) => setState(() => _seccion = s),
                   ),
                   const SizedBox(height: 18),

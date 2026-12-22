@@ -400,37 +400,40 @@ class EditorTrazadoRuta extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, restricciones) {
           final tamano = restricciones.biggest;
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (detalle) {
-                final toque = detalle.localPosition;
-                if (modo == ModoEditorTrazado.trazar) {
-                  alAgregarPunto(marco.aCoordenada(toque, tamano));
-                  return;
-                }
-                var mejor = -1;
-                var mejorDistancia = radioToque;
-                for (var i = 0; i < trazado.length; i++) {
-                  final d =
-                      (marco.aPantalla(trazado[i], tamano) - toque).distance;
-                  if (d <= mejorDistancia) {
-                    mejor = i;
-                    mejorDistancia = d;
+          return Semantics(
+            label: _descripcion(),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (detalle) {
+                  final toque = detalle.localPosition;
+                  if (modo == ModoEditorTrazado.trazar) {
+                    alAgregarPunto(marco.aCoordenada(toque, tamano));
+                    return;
                   }
-                }
-                if (mejor != -1) alAlternarParada(mejor);
-              },
-              child: CustomPaint(
-                size: tamano,
-                painter: _PintorTrazado(
-                  marco: marco,
-                  trazado: trazado,
-                  paradas: paradas,
-                  desvio: const [],
-                  paleta: _PaletaTrazado.de(context),
-                  detallado: true,
+                  var mejor = -1;
+                  var mejorDistancia = radioToque;
+                  for (var i = 0; i < trazado.length; i++) {
+                    final d =
+                        (marco.aPantalla(trazado[i], tamano) - toque).distance;
+                    if (d <= mejorDistancia) {
+                      mejor = i;
+                      mejorDistancia = d;
+                    }
+                  }
+                  if (mejor != -1) alAlternarParada(mejor);
+                },
+                child: CustomPaint(
+                  size: tamano,
+                  painter: _PintorTrazado(
+                    marco: marco,
+                    trazado: trazado,
+                    paradas: paradas,
+                    desvio: const [],
+                    paleta: _PaletaTrazado.de(context),
+                    detallado: true,
+                  ),
                 ),
               ),
             ),
@@ -438,5 +441,17 @@ class EditorTrazadoRuta extends StatelessWidget {
         },
       ),
     );
+  }
+
+  /// Lo que oye quien usa lector de pantalla sobre el lienzo del editor.
+  String _descripcion() {
+    final puntos = trazado.length == 1 ? '1 punto' : '${trazado.length} puntos';
+    final marcadas = paradas.length == 1
+        ? '1 parada'
+        : '${paradas.length} paradas';
+    final accion = modo == ModoEditorTrazado.trazar
+        ? 'Toca el mapa para agregar un punto al trazado.'
+        : 'Toca un punto del trazado para marcarlo o quitarlo como parada.';
+    return 'Mapa de la ruta con $puntos y $marcadas. $accion';
   }
 }

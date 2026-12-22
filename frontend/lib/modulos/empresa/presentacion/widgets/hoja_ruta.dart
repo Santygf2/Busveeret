@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../nucleo/red/cliente_api.dart';
 import '../../../../nucleo/validadores/validadores_formulario.dart';
-import '../../../../nucleo/widgets/barra_segmentada_busveeret.dart';
+import 'pestanas_panel_empresa.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/campo_entrada_busveeret.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
@@ -348,7 +348,6 @@ class _HojaRutaState extends State<HojaRuta> {
                         child: CampoEntradaBusveeret(
                           etiqueta: 'Tarifa (COP)',
                           controlador: _tarifaCtrl,
-                          prefijoTexto: r'$ ',
                           tipoTeclado: TextInputType.number,
                           usarCifrasTabulares: true,
                           habilitado: !_guardando,
@@ -387,18 +386,18 @@ class _HojaRutaState extends State<HojaRuta> {
                   ),
                   const SizedBox(height: 12),
                   if (_usaParadas) ...[
-                    BarraSegmentadaBusveeret<ModoEditorTrazado>(
-                      opciones: const [
-                        OpcionSegmentada(
+                    PestanasPanelEmpresa<ModoEditorTrazado>(
+                      pestanas: const [
+                        PestanaPanelEmpresa(
                           valor: ModoEditorTrazado.trazar,
                           etiqueta: 'Trazar',
                         ),
-                        OpcionSegmentada(
+                        PestanaPanelEmpresa(
                           valor: ModoEditorTrazado.paradas,
                           etiqueta: 'Marcar paradas',
                         ),
                       ],
-                      valorSeleccionado: _modo,
+                      seleccionada: _modo,
                       alSeleccionar: (m) => setState(() => _modo = m),
                     ),
                     const SizedBox(height: 10),

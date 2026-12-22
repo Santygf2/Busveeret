@@ -80,7 +80,6 @@ class LetreroCodigoEmpresa extends StatelessWidget {
                         ),
                         IconButton(
                           tooltip: 'Copiar código',
-                          visualDensity: VisualDensity.compact,
                           onPressed: alCopiar,
                           icon: const Icon(Icons.copy_rounded, size: 19),
                         ),
