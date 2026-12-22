@@ -62,7 +62,7 @@ Los 4 microservicios se mantienen separados por **contexto acotado** (`8001–80
 Ejecutar desde `backend/` en la raíz del repositorio:
 
 ```bash
-# 1. Ejecutar suite completa de pruebas (deben pasar 37/37)
+# 1. Ejecutar suite completa de pruebas (deben pasar 41/41)
 ./.venv/bin/pytest -v
 
 # 2. Crear archivo de entorno real a partir de la plantilla
