@@ -107,10 +107,13 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
     state = state.copiarCon(cargando: true, error: null);
 
     try {
-      final cedula =
-          ref.read(proveedorSesion)?.conductorBus?.cedula ?? '1020304050';
+      // Sin sesión no se inventa una cédula: se envía vacía y el repositorio
+      // resuelve el conductor autenticado (la ruta de la cabina ya exige sesión).
+      final cedula = ref.read(proveedorSesion)?.conductorBus?.cedula ?? '';
       final rutas = await _repositorioFlota.listarRutas();
-      final turnos = await _repositorioFlota.obtenerTurnosConductorActual(cedula);
+      final turnos = await _repositorioFlota.obtenerTurnosConductorActual(
+        cedula,
+      );
       final viaje = await _repositorioFlota.obtenerViajeActivoConductor();
       if (!ref.mounted) return;
       state = state.copiarCon(
@@ -230,7 +233,8 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
 }
 
 /// Proveedor de la Cabina del Conductor; se reinicia cada vez que se abre la pantalla.
-final proveedorCabinaConductor = NotifierProvider.autoDispose<
-    ControladorCabinaConductor, EstadoCabinaConductor>(
-  ControladorCabinaConductor.new,
-);
+final proveedorCabinaConductor =
+    NotifierProvider.autoDispose<
+      ControladorCabinaConductor,
+      EstadoCabinaConductor
+    >(ControladorCabinaConductor.new);

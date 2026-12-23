@@ -152,7 +152,10 @@ class _Indicador extends StatelessWidget {
         Text(titulo, style: tema.textTheme.bodyMedium),
         Text(
           valor,
-          style: TipografiaBusveeret.credencialTabular(color: color, tamano: 22),
+          style: TipografiaBusveeret.credencialTabular(
+            color: color,
+            tamano: 22,
+          ),
         ),
       ],
     );

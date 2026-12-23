@@ -23,10 +23,7 @@ import '../widgets/selector_ruta_conductor.dart';
 /// La lógica vive en [ControladorCabinaConductor]; esta pantalla solo arma la
 /// vista y muestra los avisos (SnackBar) de cada acción.
 class PantallaConductorBus extends ConsumerWidget {
-  const PantallaConductorBus({
-    super.key,
-    this.relojActual,
-  });
+  const PantallaConductorBus({super.key, this.relojActual});
 
   /// Reloj inyectable para pruebas deterministas de la regla de turno.
   final DateTime Function()? relojActual;
@@ -76,7 +73,9 @@ class PantallaConductorBus extends ConsumerWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '${conductor?.nombre ?? 'Conductor Bus'} · ${conductor?.codigoEmpresa ?? 'BUS-A1B2C3'}',
+                          conductor == null
+                              ? 'Conductor de bus'
+                              : '${conductor.nombre} · ${conductor.codigoEmpresa}',
                           style: tema.textTheme.bodyLarge?.copyWith(
                             color: tema.textTheme.bodyMedium?.color,
                           ),
@@ -147,8 +146,9 @@ class PantallaConductorBus extends ConsumerWidget {
       validacion: validacion,
       procesando: estado.procesando,
       alSeleccionarRuta: controlador.seleccionarRuta,
-      alIniciarRuta:
-          puedeIniciar ? () => controlador.iniciarRuta(ahora: _ahora) : null,
+      alIniciarRuta: puedeIniciar
+          ? () => controlador.iniciarRuta(ahora: _ahora)
+          : null,
     );
   }
 
