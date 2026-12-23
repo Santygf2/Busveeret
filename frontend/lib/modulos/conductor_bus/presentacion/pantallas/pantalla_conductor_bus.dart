@@ -36,6 +36,18 @@ class PantallaConductorBus extends ConsumerWidget {
     final controlador = ref.read(proveedorCabinaConductor.notifier);
     final conductor = ref.watch(proveedorSesion)?.conductorBus;
 
+    // Avisa cuando la empresa activa o retira un desvío en la ruta en curso.
+    ref.listen<EstadoCabinaConductor>(proveedorCabinaConductor, (
+      anterior,
+      siguiente,
+    ) {
+      final mensaje = _mensajeCambioDesvio(anterior, siguiente);
+      if (mensaje != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(mensaje)));
+      }
+    });
+
     return Theme(
       data: TemaBusveeret.cabinaOscura,
       child: Builder(
@@ -98,7 +110,10 @@ class PantallaConductorBus extends ConsumerWidget {
                             ultimaAnomaliaReportada:
                                 estado.ultimaAnomaliaReportada,
                             procesando: estado.procesando,
+                            actualizandoRuta: estado.actualizandoRuta,
                             obtenerAhora: () => _ahora,
+                            alActualizarRuta: () =>
+                                _actualizarRuta(context, controlador),
                             alReportarAnomalia: () =>
                                 _reportarAnomalia(context, controlador),
                             alEmitirPulsoGps: controlador.emitirPulsoGps,
@@ -151,6 +166,45 @@ class PantallaConductorBus extends ConsumerWidget {
           ? () => controlador.iniciarRuta(ahora: _ahora)
           : null,
     );
+  }
+
+  /// Texto del aviso si cambió el desvío de la misma ruta en curso; `null` si no.
+  static String? _mensajeCambioDesvio(
+    EstadoCabinaConductor? anterior,
+    EstadoCabinaConductor siguiente,
+  ) {
+    final rutaAntes = anterior?.rutaSeleccionada;
+    final rutaAhora = siguiente.rutaSeleccionada;
+    if (!siguiente.enRuta ||
+        rutaAntes == null ||
+        rutaAhora == null ||
+        rutaAntes.id != rutaAhora.id) {
+      return null;
+    }
+    final motivoAntes = rutaAntes.tieneDesvioActivo
+        ? rutaAntes.desvioActivo!.motivo
+        : null;
+    final motivoAhora = rutaAhora.tieneDesvioActivo
+        ? rutaAhora.desvioActivo!.motivo
+        : null;
+    if (motivoAntes == motivoAhora) return null;
+    if (motivoAhora == null) {
+      return 'Tu empresa retiró el desvío. Vuelves al recorrido habitual.';
+    }
+    return 'Tu empresa activó un desvío: $motivoAhora.';
+  }
+
+  Future<void> _actualizarRuta(
+    BuildContext context,
+    ControladorCabinaConductor controlador,
+  ) async {
+    final cambio = await controlador.actualizarRuta();
+    // Si hubo cambio, el aviso lo muestra el `ref.listen` del desvío.
+    if (!cambio && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tu ruta no tiene cambios.')),
+      );
+    }
   }
 
   Future<void> _reportarAnomalia(

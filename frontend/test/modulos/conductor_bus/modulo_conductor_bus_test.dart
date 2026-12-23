@@ -3,6 +3,7 @@ import 'package:busveeret_app/app/tema/tema_busveeret.dart';
 import 'package:busveeret_app/modulos/autenticacion/datos/repositorio_autenticacion.dart';
 import 'package:busveeret_app/modulos/autenticacion/estado/controlador_sesion.dart';
 import 'package:busveeret_app/modulos/conductor_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
+import 'package:busveeret_app/modulos/conductor_bus/estado/controlador_cabina_conductor.dart';
 import 'package:busveeret_app/modulos/conductor_bus/presentacion/widgets/indicador_fin_turno.dart';
 import 'package:busveeret_app/modulos/conductor_bus/rutas_conductor_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/datos/repositorio_flota_bus.dart';
@@ -345,7 +346,7 @@ void main() {
     });
   });
 
-  group('Fin de turno en ruta', () {
+  group('Fin de turno y desvíos en ruta', () {
     /// Repositorio simulado con la ruta E21 ya iniciada a la hora [inicio].
     Future<RepositorioFlotaBusSimulado> crearRepositorioEnRuta(
       DateTime inicio,
@@ -451,5 +452,121 @@ void main() {
       expect(find.text('Turno terminado'), findsOneWidget);
       expect(find.text('Finaliza la ruta'), findsOneWidget);
     });
+
+    testWidgets(
+      'al actualizar la ruta muestra el desvío activado por la empresa',
+      (tester) async {
+        final repositorio = await crearRepositorioEnRuta(
+          DateTime(2026, 12, 17, 10, 0),
+        );
+        await montarCabinaEnRuta(
+          tester,
+          repositorio: repositorio,
+          ahora: DateTime(2026, 12, 17, 10, 5),
+        );
+        expect(find.textContaining('Desvío activo'), findsNothing);
+
+        // La empresa activa un desvío mientras el bus está en ruta.
+        await repositorio.configurarDesvio(
+          rutaId: 'ruta-e21',
+          activo: true,
+          motivo: 'Cierre vial Calle 5',
+        );
+
+        await tester.ensureVisible(find.text('Actualizar ruta'));
+        await tester.tap(find.text('Actualizar ruta'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Tu empresa activó un desvío: Cierre vial Calle 5.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Desvío activo: Cierre vial Calle 5. Sigue el trazado resaltado en el mapa.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('avisa cuando la empresa retira el desvío', (tester) async {
+      final repositorio = await crearRepositorioEnRuta(
+        DateTime(2026, 12, 17, 10, 0),
+      );
+      await repositorio.configurarDesvio(
+        rutaId: 'ruta-e21',
+        activo: true,
+        motivo: 'Cierre vial Calle 5',
+      );
+      await montarCabinaEnRuta(
+        tester,
+        repositorio: repositorio,
+        ahora: DateTime(2026, 12, 17, 10, 5),
+      );
+      expect(find.textContaining('Desvío activo'), findsOneWidget);
+
+      await repositorio.configurarDesvio(
+        rutaId: 'ruta-e21',
+        activo: false,
+        motivo: '',
+      );
+      await tester.ensureVisible(find.text('Actualizar ruta'));
+      await tester.tap(find.text('Actualizar ruta'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Tu empresa retiró el desvío. Vuelves al recorrido habitual.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Desvío activo'), findsNothing);
+    });
+
+    testWidgets('al actualizar sin cambios lo informa', (tester) async {
+      final repositorio = await crearRepositorioEnRuta(
+        DateTime(2026, 12, 17, 10, 0),
+      );
+      await montarCabinaEnRuta(
+        tester,
+        repositorio: repositorio,
+        ahora: DateTime(2026, 12, 17, 10, 5),
+      );
+
+      await tester.ensureVisible(find.text('Actualizar ruta'));
+      await tester.tap(find.text('Actualizar ruta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tu ruta no tiene cambios.'), findsOneWidget);
+    });
+
+    testWidgets(
+      'detecta el desvío sola, sin tocar nada, al pasar el intervalo',
+      (tester) async {
+        final repositorio = await crearRepositorioEnRuta(
+          DateTime(2026, 12, 17, 10, 0),
+        );
+        await montarCabinaEnRuta(
+          tester,
+          repositorio: repositorio,
+          ahora: DateTime(2026, 12, 17, 10, 5),
+        );
+
+        await repositorio.configurarDesvio(
+          rutaId: 'ruta-e21',
+          activo: true,
+          motivo: 'Marcha en la Avenida Sexta',
+        );
+        await tester.pump(intervaloActualizacionRuta);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Tu empresa activó un desvío: Marcha en la Avenida Sexta.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Desvío activo'), findsOneWidget);
+      },
+    );
   });
 }

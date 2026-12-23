@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../nucleo/red/cliente_api.dart';
@@ -10,6 +12,9 @@ import '../../reportes_ia/modelos/modelos_reportes_ia.dart';
 /// Marcador interno para distinguir "no cambiar" de "poner en null" en [EstadoCabinaConductor.copiarCon].
 const Object _sinCambio = Object();
 
+/// Cada cuánto se consulta la ruta mientras está en curso, para detectar desvíos de la empresa.
+const Duration intervaloActualizacionRuta = Duration(minutes: 1);
+
 /// Estado inmutable de la Cabina del Conductor de Bus.
 class EstadoCabinaConductor {
   const EstadoCabinaConductor({
@@ -21,6 +26,7 @@ class EstadoCabinaConductor {
     this.pulsosEnviados = 0,
     this.cargando = true,
     this.procesando = false,
+    this.actualizandoRuta = false,
     this.error,
   });
 
@@ -32,6 +38,9 @@ class EstadoCabinaConductor {
   final int pulsosEnviados;
   final bool cargando;
   final bool procesando;
+
+  /// `true` mientras se vuelve a consultar la ruta para ver si hay desvíos.
+  final bool actualizandoRuta;
   final String? error;
 
   /// `true` mientras el conductor tiene una ruta en curso.
@@ -64,6 +73,7 @@ class EstadoCabinaConductor {
     int? pulsosEnviados,
     bool? cargando,
     bool? procesando,
+    bool? actualizandoRuta,
     Object? error = _sinCambio,
   }) {
     return EstadoCabinaConductor(
@@ -81,6 +91,7 @@ class EstadoCabinaConductor {
       pulsosEnviados: pulsosEnviados ?? this.pulsosEnviados,
       cargando: cargando ?? this.cargando,
       procesando: procesando ?? this.procesando,
+      actualizandoRuta: actualizandoRuta ?? this.actualizandoRuta,
       error: identical(error, _sinCambio) ? this.error : error as String?,
     );
   }
@@ -95,6 +106,15 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
   EstadoCabinaConductor build() {
     // La carga se agenda fuera de `build` para no modificar el estado mientras se construye.
     Future.microtask(cargarCabina);
+
+    // Mientras la ruta está en curso, se consulta periódicamente para ver desvíos.
+    final temporizador = Timer.periodic(intervaloActualizacionRuta, (_) {
+      if (state.enRuta && !state.procesando && !state.actualizandoRuta) {
+        actualizarRuta();
+      }
+    });
+    ref.onDispose(temporizador.cancel);
+
     return const EstadoCabinaConductor();
   }
 
@@ -129,6 +149,40 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
     } finally {
       if (ref.mounted) {
         state = state.copiarCon(cargando: false);
+      }
+    }
+  }
+
+  /// Vuelve a consultar las rutas de la empresa para reflejar desvíos activados
+  /// o retirados. Retorna `true` si la ruta seleccionada cambió su desvío.
+  Future<bool> actualizarRuta() async {
+    if (!ref.mounted || state.actualizandoRuta) return false;
+    final desvioAnterior = state.rutaSeleccionada?.desvioActivo;
+    // No limpia `error`: la consulta automática no debe borrar un aviso que el
+    // conductor aún no ha leído (por ejemplo, un fallo al finalizar).
+    state = state.copiarCon(actualizandoRuta: true);
+
+    try {
+      final rutas = await _repositorioFlota.listarRutas();
+      if (!ref.mounted) return false;
+      state = state.copiarCon(rutas: rutas);
+      final desvioNuevo = state.rutaSeleccionada?.desvioActivo;
+      // Solo cuenta como cambio si se activó, se retiró o cambió el motivo del desvío vigente.
+      final motivoAntes = desvioAnterior?.activo == true
+          ? desvioAnterior!.motivo
+          : null;
+      final motivoAhora = desvioNuevo?.activo == true
+          ? desvioNuevo!.motivo
+          : null;
+      return motivoAntes != motivoAhora;
+    } on ExcepcionApi catch (e) {
+      if (ref.mounted) {
+        state = state.copiarCon(error: e.mensaje);
+      }
+      return false;
+    } finally {
+      if (ref.mounted) {
+        state = state.copiarCon(actualizandoRuta: false);
       }
     }
   }

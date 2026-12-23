@@ -17,7 +17,9 @@ class PanelRutaActiva extends StatelessWidget {
     required this.pulsosEnviados,
     required this.ultimaAnomaliaReportada,
     required this.procesando,
+    required this.actualizandoRuta,
     required this.obtenerAhora,
+    required this.alActualizarRuta,
     required this.alReportarAnomalia,
     required this.alEmitirPulsoGps,
     required this.alFinalizarRuta,
@@ -28,9 +30,11 @@ class PanelRutaActiva extends StatelessWidget {
   final int pulsosEnviados;
   final ReporteIncidente? ultimaAnomaliaReportada;
   final bool procesando;
+  final bool actualizandoRuta;
 
   /// Reloj para el indicador de fin de turno (inyectable en pruebas).
   final DateTime Function() obtenerAhora;
+  final VoidCallback alActualizarRuta;
   final VoidCallback alReportarAnomalia;
   final VoidCallback alEmitirPulsoGps;
   final VoidCallback alFinalizarRuta;
@@ -59,6 +63,10 @@ class PanelRutaActiva extends StatelessWidget {
           ],
           altura: 220,
         ),
+        if (ruta != null && ruta!.tieneDesvioActivo) ...[
+          const SizedBox(height: 12),
+          _AvisoDesvioActivo(motivo: ruta!.desvioActivo!.motivo),
+        ],
         const SizedBox(height: 16),
         IndicadorFinTurno(
           finTurno: viaje.finTurnoEn,
@@ -74,6 +82,14 @@ class PanelRutaActiva extends StatelessWidget {
           _AvisoAnomaliaActiva(anomalia: ultimaAnomaliaReportada!),
         ],
         const SizedBox(height: 14),
+        BotonAccionBusveeret(
+          etiqueta: 'Actualizar ruta',
+          variante: VarianteBotonBusveeret.secundario,
+          icono: Icons.alt_route_rounded,
+          cargando: actualizandoRuta,
+          alPresionar: alActualizarRuta,
+        ),
+        const SizedBox(height: 12),
         BotonAccionBusveeret(
           etiqueta: 'Reportar anomalía en ruta',
           variante: VarianteBotonBusveeret.secundario,
@@ -192,6 +208,42 @@ class _AvisoAnomaliaActiva extends StatelessWidget {
         style: tema.textTheme.bodyMedium?.copyWith(
           color: ColoresBusveeret.tintaClara,
         ),
+      ),
+    );
+  }
+}
+
+class _AvisoDesvioActivo extends StatelessWidget {
+  const _AvisoDesvioActivo({required this.motivo});
+
+  final String motivo;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: ColoresBusveeret.rutaCianCabina.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: ColoresBusveeret.rutaCianCabina),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.alt_route_rounded,
+            color: ColoresBusveeret.rutaCianCabina,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Desvío activo: $motivo. Sigue el trazado resaltado en el mapa.',
+              style: tema.textTheme.bodyMedium?.copyWith(
+                color: ColoresBusveeret.tintaClara,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
