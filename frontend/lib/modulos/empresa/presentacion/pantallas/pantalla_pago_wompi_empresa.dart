@@ -19,6 +19,7 @@ import '../../../autenticacion/modelos/modelos_autenticacion.dart';
 import '../../datos/enlace/abrir_enlace.dart';
 import '../../datos/repositorio_empresas.dart';
 import '../../dominio/mensajes_error_empresa.dart';
+import '../../dominio/vigencia_suscripcion.dart';
 import '../../modelos/modelos_wompi.dart';
 import '../widgets/aviso_empresa.dart';
 import '../widgets/letrero_codigo_empresa.dart';
@@ -44,6 +45,7 @@ class _PantallaPagoWompiEmpresaState
   CheckoutWompi? _checkoutActivo;
   bool _cargando = true;
   bool _procesandoPago = false;
+  bool _renovando = false;
   String? _error;
   Timer? _verificacion;
   final GlobalKey _llaveCheckout = GlobalKey();
@@ -109,6 +111,16 @@ class _PantallaPagoWompiEmpresaState
     if (resuelto) {
       _checkoutActivo = null;
       _verificacion?.cancel();
+      _terminarRenovacion(detalle, referencia);
+    }
+  }
+
+  /// Si el pago fue rechazado se sigue renovando, para poder reintentar.
+  void _terminarRenovacion(EstadoEmpresaDetalle detalle, String referencia) {
+    if (detalle.suscripciones.any(
+      (s) => s.referenciaPago == referencia && s.estado == 'aprobada',
+    )) {
+      _renovando = false;
     }
   }
 
@@ -202,6 +214,7 @@ class _PantallaPagoWompiEmpresaState
       setState(() {
         _detalle = detalle;
         _checkoutActivo = null;
+        _terminarRenovacion(detalle, referencia);
       });
       if (aprobada) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -247,7 +260,7 @@ class _PantallaPagoWompiEmpresaState
   }
 
   EtapaPagoEmpresa _etapa(bool estaActiva, List<SuscripcionResumen> lista) {
-    if (estaActiva) return EtapaPagoEmpresa.activa;
+    if (estaActiva && !_renovando) return EtapaPagoEmpresa.activa;
     if (_checkoutActivo != null) return EtapaPagoEmpresa.enProceso;
     const fallidos = {'rechazada', 'anulada', 'error'};
     if (lista.isNotEmpty && fallidos.contains(lista.first.estado)) {
@@ -262,9 +275,31 @@ class _PantallaPagoWompiEmpresaState
     final empresa = _detalle?.empresa ?? ref.watch(proveedorSesion)?.empresa;
     final suscripciones =
         _detalle?.suscripciones ?? const <SuscripcionResumen>[];
-    final estaActiva =
-        empresa?.estadoSuscripcion == EstadoSuscripcionEmpresa.activa;
+    final ahora = DateTime.now();
+    final estaActiva = empresa?.operativa(ahora) ?? false;
+    final vencida = empresa?.vencida(ahora) ?? false;
     final etapa = _etapa(estaActiva, suscripciones);
+    final estado = vencida
+        ? EstadoSuscripcionEmpresa.vencida
+        : empresa?.estadoSuscripcion;
+    final (titulo, explicacion) = switch ((estaActiva, vencida)) {
+      _ when _renovando => (
+        'Renueva tu suscripción',
+        'Los días que te quedan no se pierden: el mes nuevo se suma al final.',
+      ),
+      (true, _) => (
+        'Suscripción empresarial activa',
+        'Tu empresa y tus conductores de bus ya tienen acceso habilitado.',
+      ),
+      (_, true) => (
+        'Tu suscripción venció',
+        'Tus conductores no pueden entrar hasta que renueves el pago mensual.',
+      ),
+      _ => (
+        'Activa tu suscripción con Wompi',
+        'Un pago mensual habilita el panel de flota y el acceso de tus conductores.',
+      ),
+    };
 
     return Scaffold(
       body: SafeArea(
@@ -279,23 +314,16 @@ class _PantallaPagoWompiEmpresaState
                   EncabezadoMarcaBusveeret(
                     accionDerecha: empresa != null
                         ? InsigniaEstado(
-                            texto: empresa.estadoSuscripcion.etiquetaVisible,
-                            tono: _tonoEstado(empresa.estadoSuscripcion),
+                            texto: estado!.etiquetaVisible,
+                            tono: _tonoEstado(estado),
                           )
                         : null,
                   ),
                   const SizedBox(height: 26),
-                  Text(
-                    estaActiva
-                        ? 'Suscripción empresarial activa'
-                        : 'Activa tu suscripción con Wompi',
-                    style: tema.textTheme.displaySmall,
-                  ),
+                  Text(titulo, style: tema.textTheme.displaySmall),
                   const SizedBox(height: 8),
                   Text(
-                    estaActiva
-                        ? 'Tu empresa y tus conductores de bus ya tienen acceso habilitado.'
-                        : 'Un pago mensual habilita el panel de flota y el acceso de tus conductores.',
+                    explicacion,
                     style: tema.textTheme.bodyLarge?.copyWith(
                       color: tema.textTheme.bodyMedium?.color,
                     ),
@@ -329,10 +357,20 @@ class _PantallaPagoWompiEmpresaState
                       AvisoEmpresa(texto: _error!),
                       const SizedBox(height: 14),
                     ],
-                    if (estaActiva)
+                    if (estaActiva && !_renovando)
                       ..._construirActiva(empresa)
                     else
                       ..._construirPendiente(etapa),
+                    // Quien ya operaba no debe quedar atrapado en el pago.
+                    if ((_renovando || vencida) && _checkoutActivo == null) ...[
+                      const SizedBox(height: 10),
+                      BotonAccionBusveeret(
+                        etiqueta: 'Volver al panel',
+                        variante: VarianteBotonBusveeret.secundario,
+                        icono: Icons.dashboard_outlined,
+                        alPresionar: () => context.go(RutasApp.panelEmpresa),
+                      ),
+                    ],
                     if (suscripciones.isNotEmpty) ...[
                       const SizedBox(height: 28),
                       Text(
@@ -378,7 +416,7 @@ class _PantallaPagoWompiEmpresaState
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Vigente hasta el ${_formatearFecha(vigencia)}',
+                'Vigente hasta el ${FechasEmpresa.larga(vigencia)}',
                 style: tema.textTheme.bodyMedium,
               ),
             ),
@@ -392,6 +430,13 @@ class _PantallaPagoWompiEmpresaState
           icono: Icons.dashboard_outlined,
           alPresionar: () => context.go(RutasApp.panelEmpresa),
         ),
+      ),
+      const SizedBox(height: 10),
+      BotonAccionBusveeret(
+        etiqueta: 'Renovar por un mes más',
+        variante: VarianteBotonBusveeret.secundario,
+        icono: Icons.autorenew_rounded,
+        alPresionar: () => setState(() => _renovando = true),
       ),
     ];
   }
@@ -453,24 +498,6 @@ class _PantallaPagoWompiEmpresaState
     ];
   }
 }
-
-const List<String> _meses = [
-  'enero',
-  'febrero',
-  'marzo',
-  'abril',
-  'mayo',
-  'junio',
-  'julio',
-  'agosto',
-  'septiembre',
-  'octubre',
-  'noviembre',
-  'diciembre',
-];
-
-String _formatearFecha(DateTime fecha) =>
-    '${fecha.day} de ${_meses[fecha.month - 1]} de ${fecha.year}';
 
 class _ResumenCheckoutWompi extends StatelessWidget {
   const _ResumenCheckoutWompi({super.key, required this.checkout});

@@ -6,20 +6,29 @@ import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 
 /// Franja con el conteo de conductores en ruta, habilitados y total de flota.
 class FranjaContadoresFlota extends StatelessWidget {
-  const FranjaContadoresFlota({super.key, required this.tablero});
+  const FranjaContadoresFlota({
+    super.key,
+    required this.tablero,
+    required this.alTocarEnRuta,
+    required this.alTocarHabilitados,
+    required this.alTocarTotal,
+  });
 
   final TableroFlota tablero;
+  final VoidCallback alTocarEnRuta;
+  final VoidCallback alTocarHabilitados;
+  final VoidCallback alTocarTotal;
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: tema.colorScheme.surface,
+    return Material(
+      color: tema.colorScheme.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: tema.colorScheme.outline),
+        side: BorderSide(color: tema.colorScheme.outline),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
           Expanded(
@@ -27,6 +36,7 @@ class FranjaContadoresFlota extends StatelessWidget {
               etiqueta: 'En ruta',
               valor: '${tablero.conductoresEnRuta}',
               color: ColoresBusveeret.operacionVerde,
+              alTocar: alTocarEnRuta,
             ),
           ),
           Expanded(
@@ -34,6 +44,7 @@ class FranjaContadoresFlota extends StatelessWidget {
               etiqueta: 'Habilitados',
               valor: '${tablero.conductoresHabilitados}',
               color: tema.colorScheme.primary,
+              alTocar: alTocarHabilitados,
             ),
           ),
           Expanded(
@@ -41,6 +52,7 @@ class FranjaContadoresFlota extends StatelessWidget {
               etiqueta: 'Total flota',
               valor: '${tablero.totalConductores}',
               color: tema.colorScheme.onSurface,
+              alTocar: alTocarTotal,
             ),
           ),
         ],
@@ -54,7 +66,10 @@ class _DatoMetrica extends StatelessWidget {
     required this.etiqueta,
     required this.valor,
     required this.color,
+    required this.alTocar,
   });
+
+  final VoidCallback alTocar;
 
   final String etiqueta;
   final String valor;
@@ -63,19 +78,30 @@ class _DatoMetrica extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(etiqueta, style: tema.textTheme.bodyMedium),
-        const SizedBox(height: 2),
-        Text(
-          valor,
-          style: TipografiaBusveeret.credencialTabular(
-            color: color,
-            tamano: 24,
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: alTocar,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(etiqueta, style: tema.textTheme.bodyMedium),
+                const SizedBox(height: 2),
+                Text(
+                  valor,
+                  style: TipografiaBusveeret.credencialTabular(
+                    color: color,
+                    tamano: 24,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

@@ -159,7 +159,11 @@ class RepositorioEmpresasSimulado implements RepositorioEmpresas {
   }) async {
     await _esperar();
     final actual = _asegurarEmpresa(null);
-    final vigencia = DateTime.now().add(const Duration(days: 30));
+    // Igual que el backend: renovar suma los días al final de la vigencia.
+    final ahora = DateTime.now();
+    final previa = actual.suscripcionVigenteHasta;
+    final inicio = previa != null && previa.isAfter(ahora) ? previa : ahora;
+    final vigencia = inicio.add(const Duration(days: 30));
 
     _empresaActual = EmpresaResumen(
       id: actual.id,

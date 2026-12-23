@@ -5,10 +5,12 @@ import '../../../../app/tema/tipografia_busveeret.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
+import '../../dominio/texto_busqueda.dart';
+import '../widgets/filtros_empresa.dart';
 import '../widgets/movimiento_empresa.dart';
 import '../widgets/turnos_conductor.dart';
 
-enum _FiltroConductores { todos, activos, inactivos, sinRuta }
+enum FiltroConductores { todos, enRuta, activos, inactivos, sinRuta, sinTurnos }
 
 /// Pestaña "Conductores" del panel de flota: búsqueda, filtros y fichas.
 class SeccionConductores extends StatefulWidget {
@@ -21,8 +23,17 @@ class SeccionConductores extends StatefulWidget {
     required this.alEditar,
     required this.alDesactivar,
     required this.alReactivar,
+    required this.viajes,
+    required this.filtro,
+    required this.alFiltrar,
+    required this.alVerEnMapa,
   });
 
+  /// Buses en la calle ahora: dicen quién está manejando.
+  final List<ViajeBusActivo> viajes;
+  final FiltroConductores filtro;
+  final ValueChanged<FiltroConductores> alFiltrar;
+  final ValueChanged<ViajeBusActivo> alVerEnMapa;
   final List<ConductorBus> conductores;
   final List<RutaBus> rutas;
   final bool procesando;
@@ -37,7 +48,6 @@ class SeccionConductores extends StatefulWidget {
 
 class _SeccionConductoresState extends State<SeccionConductores> {
   final _busquedaCtrl = TextEditingController();
-  _FiltroConductores _filtro = _FiltroConductores.todos;
 
   @override
   void dispose() {
@@ -49,48 +59,47 @@ class _SeccionConductoresState extends State<SeccionConductores> {
       c.rutaHabitualId == null ||
       !widget.rutas.any((r) => r.id == c.rutaHabitualId);
 
-  bool _cumpleFiltro(ConductorBus c, _FiltroConductores filtro) =>
-      switch (filtro) {
-        _FiltroConductores.todos => true,
-        _FiltroConductores.activos => c.activo,
-        _FiltroConductores.inactivos => !c.activo,
-        _FiltroConductores.sinRuta => c.activo && _sinRuta(c),
-      };
-
-  static String _normalizar(String texto) {
-    const conTilde = 'áéíóúüñ';
-    const sinTilde = 'aeiouun';
-    final minusculas = texto.toLowerCase();
-    final salida = StringBuffer();
-    for (final letra in minusculas.split('')) {
-      final i = conTilde.indexOf(letra);
-      salida.write(i == -1 ? letra : sinTilde[i]);
+  ViajeBusActivo? _viajeDe(ConductorBus c) {
+    for (final v in widget.viajes) {
+      if (v.conductorId == c.id) return v;
     }
-    return salida.toString();
+    return null;
   }
 
+  bool _cumpleFiltro(ConductorBus c, FiltroConductores filtro) =>
+      switch (filtro) {
+        FiltroConductores.todos => true,
+        FiltroConductores.activos => c.activo,
+        FiltroConductores.inactivos => !c.activo,
+        FiltroConductores.sinRuta => c.activo && _sinRuta(c),
+        FiltroConductores.sinTurnos => c.activo && c.horariosTurno.isEmpty,
+        FiltroConductores.enRuta => _viajeDe(c) != null,
+      };
+
   List<ConductorBus> get _visibles {
-    final consulta = _normalizar(_busquedaCtrl.text.trim());
     return [
       for (final c in widget.conductores)
-        if (_cumpleFiltro(c, _filtro) &&
-            (consulta.isEmpty ||
-                _normalizar(c.nombre).contains(consulta) ||
-                c.cedula.contains(consulta)))
+        if (_cumpleFiltro(c, widget.filtro) &&
+            TextoBusqueda.coincide(_busquedaCtrl.text, [
+              c.nombre,
+              c.cedula,
+              ?_nombreRuta(c),
+            ]))
           c,
     ];
   }
 
   void _limpiar() {
     _busquedaCtrl.clear();
-    setState(() => _filtro = _FiltroConductores.todos);
+    setState(() {});
+    widget.alFiltrar(FiltroConductores.todos);
   }
 
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final visibles = _visibles;
-    int contar(_FiltroConductores f) =>
+    int contar(FiltroConductores f) =>
         widget.conductores.where((c) => _cumpleFiltro(c, f)).length;
 
     return Column(
@@ -105,56 +114,53 @@ class _SeccionConductoresState extends State<SeccionConductores> {
           ),
         ),
         const SizedBox(height: 16),
-        TextField(
-          controller: _busquedaCtrl,
-          onChanged: (_) => setState(() {}),
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: 'Buscar por nombre o cédula',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _busquedaCtrl.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Borrar búsqueda',
-                    onPressed: () => setState(_busquedaCtrl.clear),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-          ),
+        BuscadorEmpresa(
+          controlador: _busquedaCtrl,
+          ayuda: 'Nombre, cédula o ruta',
+          alCambiar: () => setState(() {}),
         ),
         const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final (filtro, nombre) in const [
-                (_FiltroConductores.todos, 'Todos'),
-                (_FiltroConductores.activos, 'Activos'),
-                (_FiltroConductores.inactivos, 'Inactivos'),
-                (_FiltroConductores.sinRuta, 'Sin ruta'),
-              ]) ...[
-                ChoiceChip(
-                  label: Text('$nombre ${contar(filtro)}'),
-                  selected: _filtro == filtro,
-                  showCheckmark: false,
-                  onSelected: (_) => setState(() => _filtro = filtro),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ],
-          ),
+        FiltrosEmpresa<FiltroConductores>(
+          opciones: [
+            for (final (filtro, nombre, siempre) in const [
+              (FiltroConductores.todos, 'Todos', true),
+              (FiltroConductores.enRuta, 'En ruta', false),
+              (FiltroConductores.activos, 'Activos', true),
+              (FiltroConductores.inactivos, 'Inactivos', true),
+              (FiltroConductores.sinRuta, 'Sin ruta', true),
+              (FiltroConductores.sinTurnos, 'Sin turnos', false),
+            ])
+              if (siempre || filtro == widget.filtro || contar(filtro) > 0)
+                (valor: filtro, nombre: nombre, cantidad: contar(filtro)),
+          ],
+          seleccionada: widget.filtro,
+          alSeleccionar: widget.alFiltrar,
         ),
         const SizedBox(height: 14),
         if (visibles.isEmpty)
-          _EstadoVacio(
-            hayConductores: widget.conductores.isNotEmpty,
-            alLimpiar: _limpiar,
-          )
+          widget.conductores.isEmpty
+              ? const SinResultadosEmpresa(
+                  icono: Icons.badge_outlined,
+                  texto:
+                      'Aún no tienes conductores. Registra el primero con su '
+                      'cédula.',
+                )
+              : SinResultadosEmpresa(
+                  icono: Icons.person_search_rounded,
+                  texto: 'Ningún conductor coincide con la búsqueda.',
+                  etiquetaLimpiar: 'Ver todos los conductores',
+                  alLimpiar: _limpiar,
+                )
         else
           for (final conductor in visibles) ...[
             _FichaConductor(
               key: ValueKey(conductor.id),
               conductor: conductor,
               nombreRuta: _nombreRuta(conductor),
+              alVerEnMapa: switch (_viajeDe(conductor)) {
+                final viaje? => () => widget.alVerEnMapa(viaje),
+                null => null,
+              },
               procesando: widget.procesando,
               alEditar: () => widget.alEditar(conductor),
               alDesactivar: () => widget.alDesactivar(conductor),
@@ -189,8 +195,11 @@ class _FichaConductor extends StatelessWidget {
     required this.alEditar,
     required this.alDesactivar,
     required this.alReactivar,
+    this.alVerEnMapa,
   });
 
+  /// `null` si el conductor no está manejando ahora.
+  final VoidCallback? alVerEnMapa;
   final ConductorBus conductor;
   final String? nombreRuta;
   final bool procesando;
@@ -286,6 +295,14 @@ class _FichaConductor extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    if (alVerEnMapa != null) ...[
+                      const _LineaDato(
+                        icono: Icons.directions_bus_rounded,
+                        texto: 'Manejando ahora',
+                        color: Color(0xFF4ADE80),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     _LineaDato(
                       icono: Icons.alt_route_rounded,
                       texto: nombreRuta ?? 'Sin ruta asignada',
@@ -337,6 +354,12 @@ class _FichaConductor extends StatelessWidget {
               Wrap(
                 alignment: WrapAlignment.end,
                 children: [
+                  if (alVerEnMapa != null)
+                    TextButton.icon(
+                      onPressed: alVerEnMapa,
+                      icon: const Icon(Icons.my_location_rounded, size: 18),
+                      label: const Text('Ver en el mapa'),
+                    ),
                   if (activo)
                     TextButton(
                       onPressed: procesando ? null : alDesactivar,
@@ -416,41 +439,6 @@ class _PastillaTurno extends StatelessWidget {
           color: tema.colorScheme.onSurface,
           tamano: 13,
         ),
-      ),
-    );
-  }
-}
-
-class _EstadoVacio extends StatelessWidget {
-  const _EstadoVacio({required this.hayConductores, required this.alLimpiar});
-
-  final bool hayConductores;
-  final VoidCallback alLimpiar;
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 28),
-      child: Column(
-        children: [
-          Icon(
-            hayConductores ? Icons.person_search_rounded : Icons.badge_outlined,
-            size: 34,
-            color: tema.textTheme.bodyMedium?.color,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            hayConductores ? 'Ningún conductor coincide con la búsqueda.' : 'Aún no tienes conductores. Registra el primero con su cédula.',
-            textAlign: TextAlign.center,
-            style: tema.textTheme.bodyMedium,
-          ),
-          if (hayConductores)
-            TextButton(
-              onPressed: alLimpiar,
-              child: const Text('Ver todos los conductores'),
-            ),
-        ],
       ),
     );
   }

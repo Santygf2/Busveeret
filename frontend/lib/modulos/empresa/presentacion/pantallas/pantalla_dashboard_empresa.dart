@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/rutas/rutas_app.dart';
-import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../nucleo/red/cliente_api.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
@@ -17,16 +16,23 @@ import '../../datos/repositorio_conductores_empresa.dart';
 import '../../datos/repositorio_empresas.dart';
 import '../../datos/repositorio_monitoreo_empresa.dart';
 import '../../datos/repositorio_rutas_empresa.dart';
+import '../../dominio/alertas_flota.dart';
 import '../../dominio/eventos_flota.dart';
 import '../../dominio/geometria_ruta.dart';
 import '../../dominio/mensajes_error_empresa.dart';
+import '../../dominio/pendientes_empresa.dart';
+import '../../dominio/vigencia_suscripcion.dart';
 import '../secciones/seccion_conductores.dart';
 import '../secciones/seccion_mapa_vivo.dart';
 import '../secciones/seccion_rutas.dart';
+import '../widgets/aviso_empresa.dart';
 import '../widgets/franja_contadores_flota.dart';
 import '../widgets/hoja_conductor.dart';
 import '../widgets/hoja_desvio.dart';
+import '../widgets/hoja_mi_empresa.dart';
 import '../widgets/hoja_ruta.dart';
+import '../widgets/mapa_flota_empresa.dart';
+import '../widgets/panel_pendientes.dart';
 import '../widgets/pestanas_panel_empresa.dart';
 
 enum _SeccionEmpresa { mapaVivo, conductores, rutas }
@@ -46,6 +52,13 @@ class PantallaDashboardEmpresa extends ConsumerStatefulWidget {
 class _PantallaDashboardEmpresaState
     extends ConsumerState<PantallaDashboardEmpresa> {
   _SeccionEmpresa _seccion = _SeccionEmpresa.mapaVivo;
+
+  // Los filtros viven aquí para poder abrir una pestaña ya filtrada y para
+  // conservarlos al cambiar de pestaña.
+  FiltroMapa _filtroMapa = filtroMapaTodos;
+  FiltroConductores _filtroConductores = FiltroConductores.todos;
+  FiltroRutas _filtroRutas = FiltroRutas.todas;
+  String? _busSeleccionado;
 
   TableroFlota? _tablero;
   List<ConductorBus> _conductores = const [];
@@ -273,7 +286,84 @@ class _PantallaDashboardEmpresaState
       conductor == null
           ? 'Conductor $nombreGuardado registrado.'
           : 'Cambios de $nombreGuardado guardados.',
+      accion: conductor == null && ref.read(proveedorSesion)?.empresa != null
+          ? SnackBarAction(label: 'Invitarlo', onPressed: _abrirMiEmpresa)
+          : null,
     );
+  }
+
+  void _abrirMiEmpresa() {
+    final empresa = ref.read(proveedorSesion)?.empresa;
+    if (empresa == null) return;
+    HojaMiEmpresa.mostrar(
+      context,
+      empresa: empresa,
+      alVerSuscripcion: _abrirSuscripcion,
+    );
+  }
+
+  void _abrirSuscripcion() => context.push(RutasApp.pagoWompiEmpresa);
+
+  void _verEnMapa({FiltroMapa filtro = filtroMapaTodos, String? viajeId}) =>
+      setState(() {
+        _seccion = _SeccionEmpresa.mapaVivo;
+        _filtroMapa = filtro;
+        _busSeleccionado = viajeId;
+      });
+
+  void _verConductores(FiltroConductores filtro) => setState(() {
+    _seccion = _SeccionEmpresa.conductores;
+    _filtroConductores = filtro;
+  });
+
+  void _verRutas(FiltroRutas filtro) => setState(() {
+    _seccion = _SeccionEmpresa.rutas;
+    _filtroRutas = filtro;
+  });
+
+  void _abrirPendiente(PendienteEmpresa pendiente) {
+    switch (pendiente.destino) {
+      case DestinoPendiente.suscripcion:
+        _abrirSuscripcion();
+      case DestinoPendiente.busesPorAtender:
+        _verEnMapa(filtro: filtroMapaPorAtender);
+      case DestinoPendiente.conductoresSinRuta:
+        _verConductores(FiltroConductores.sinRuta);
+      case DestinoPendiente.conductoresSinTurnos:
+        _verConductores(FiltroConductores.sinTurnos);
+      case DestinoPendiente.rutasSinConductor:
+        _verRutas(FiltroRutas.sinConductor);
+      case DestinoPendiente.rutasConHuecos:
+        _verRutas(FiltroRutas.conHuecos);
+      case DestinoPendiente.rutasConDesvio:
+        _verRutas(FiltroRutas.conDesvio);
+    }
+  }
+
+  Future<void> _cerrarSesion() async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (dialogo) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text(
+          'Para volver a entrar te pediremos la contraseña y un código que '
+          'llega a tu correo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogo).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogo).pop(true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+    await ref.read(proveedorSesion.notifier).cerrarSesion();
+    if (mounted) context.go(RutasApp.acceso);
   }
 
   Future<void> _cambiarEstadoConductor(
@@ -405,129 +495,255 @@ class _PantallaDashboardEmpresaState
   }
 
   Widget _panel(ThemeData tema, EmpresaResumen? empresa) {
+    final viajes = _tablero?.viajesActivos ?? const <ViajeBusActivo>[];
+    final alertas = AlertasFlota.leer(
+      rutas: _rutas,
+      viajes: viajes,
+      ahora: _ahora,
+      sinSenal: (v) => EtiquetasFlota.sinSenal(v, _ahora),
+    );
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 540),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  EncabezadoMarcaBusveeret(
-                    accionDerecha: empresa == null
-                        ? null
-                        : InsigniaEstado(
-                            texto: empresa.codigoEmpresa,
-                            tono: TonoInsigniaEstado.activo,
-                          ),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Panel de flota empresarial',
-                    style: tema.textTheme.displaySmall,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    empresa?.razonSocial ??
-                        'Conductores, rutas y buses en vivo',
-                    style: tema.textTheme.bodyLarge?.copyWith(
-                      color: tema.textTheme.bodyMedium?.color,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  if (_tablero != null)
-                    FranjaContadoresFlota(tablero: _tablero!),
-                  const SizedBox(height: 18),
-                  PestanasPanelEmpresa<_SeccionEmpresa>(
-                    pestanas: const [
-                      PestanaPanelEmpresa(
-                        valor: _SeccionEmpresa.mapaVivo,
-                        etiqueta: 'Mapa vivo',
-                      ),
-                      PestanaPanelEmpresa(
-                        valor: _SeccionEmpresa.conductores,
-                        etiqueta: 'Conductores',
-                      ),
-                      PestanaPanelEmpresa(
-                        valor: _SeccionEmpresa.rutas,
-                        etiqueta: 'Rutas',
-                      ),
-                    ],
-                    seleccionada: _seccion,
-                    alSeleccionar: (s) => setState(() => _seccion = s),
-                  ),
-                  const SizedBox(height: 18),
-                  if (_error != null) ...[
+            child: RefreshIndicator(
+              onRefresh: _cargarTodo,
+              child: SingleChildScrollView(
+                // Deja deslizar para actualizar aunque el contenido sea corto.
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 22,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const EncabezadoMarcaBusveeret(),
+                    const SizedBox(height: 24),
                     Text(
-                      _error!,
-                      style: tema.textTheme.bodyMedium?.copyWith(
-                        color: ColoresBusveeret.alertaRoja,
-                      ),
+                      'Panel de flota empresarial',
+                      style: tema.textTheme.displaySmall,
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  if (_cargando) ...[
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 32),
-                      child: Center(child: CircularProgressIndicator()),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 12,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          empresa?.razonSocial ??
+                              'Conductores, rutas y buses en vivo',
+                          style: tema.textTheme.bodyLarge?.copyWith(
+                            color: tema.textTheme.bodyMedium?.color,
+                          ),
+                        ),
+                        // El código abre la hoja con la invitación, la
+                        // suscripción y los datos de la empresa.
+                        if (empresa != null)
+                          _BotonMiEmpresa(
+                            empresa: empresa,
+                            operativa: empresa.operativa(_ahora),
+                            alTocar: _abrirMiEmpresa,
+                          ),
+                      ],
                     ),
-                  ] else ...[
-                    switch (_seccion) {
-                      _SeccionEmpresa.mapaVivo => SeccionMapaVivo(
-                        viajes:
-                            _tablero?.viajesActivos ?? const <ViajeBusActivo>[],
-                        rutas: _rutas,
-                        conductores: _conductores,
-                        ahora: _ahora,
-                        actualizadoEn: _actualizadoEn,
-                        errorEnVivo: _errorEnVivo,
+                    const SizedBox(height: 18),
+                    if (_tablero != null) ...[
+                      FranjaContadoresFlota(
+                        tablero: _tablero!,
+                        alTocarEnRuta: _verEnMapa,
+                        alTocarHabilitados: () =>
+                            _verConductores(FiltroConductores.activos),
+                        alTocarTotal: () =>
+                            _verConductores(FiltroConductores.todos),
                       ),
-                      _SeccionEmpresa.conductores => SeccionConductores(
-                        conductores: _conductores,
-                        rutas: _rutas,
-                        procesando: _procesando,
-                        alRegistrar: _abrirHojaConductor,
-                        alEditar: _abrirHojaConductor,
-                        alDesactivar: (c) =>
-                            _cambiarEstadoConductor(c, activar: false),
-                        alReactivar: (c) =>
-                            _cambiarEstadoConductor(c, activar: true),
+                      const SizedBox(height: 12),
+                      if (!_cargando)
+                        _rutas.isEmpty || _conductores.isEmpty
+                            ? PrimerosPasosEmpresa(
+                                tieneRutas: _rutas.isNotEmpty,
+                                tieneConductores: _conductores.isNotEmpty,
+                                alCrearRuta: () {
+                                  _verRutas(FiltroRutas.todas);
+                                  _abrirHojaRuta();
+                                },
+                                alRegistrarConductor: () {
+                                  _verConductores(FiltroConductores.todos);
+                                  _abrirHojaConductor();
+                                },
+                                alCompartirCodigo: empresa == null
+                                    ? null
+                                    : _abrirMiEmpresa,
+                              )
+                            : PanelPendientes(
+                                pendientes: PendientesEmpresa.reunir(
+                                  conductores: _conductores,
+                                  rutas: _rutas,
+                                  alertas: alertas,
+                                  ahora: _ahora,
+                                  empresa: empresa,
+                                ),
+                                alAbrir: _abrirPendiente,
+                              ),
+                    ],
+                    const SizedBox(height: 18),
+                    PestanasPanelEmpresa<_SeccionEmpresa>(
+                      pestanas: const [
+                        PestanaPanelEmpresa(
+                          valor: _SeccionEmpresa.mapaVivo,
+                          etiqueta: 'Mapa vivo',
+                        ),
+                        PestanaPanelEmpresa(
+                          valor: _SeccionEmpresa.conductores,
+                          etiqueta: 'Conductores',
+                        ),
+                        PestanaPanelEmpresa(
+                          valor: _SeccionEmpresa.rutas,
+                          etiqueta: 'Rutas',
+                        ),
+                      ],
+                      seleccionada: _seccion,
+                      alSeleccionar: (s) => setState(() => _seccion = s),
+                    ),
+                    const SizedBox(height: 18),
+                    if (_error != null) ...[
+                      AvisoEmpresa(texto: _error!),
+                      if (!_sesionVencida)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: _cargarTodo,
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Reintentar'),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (_cargando) ...[
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: Center(child: CircularProgressIndicator()),
                       ),
-                      _SeccionEmpresa.rutas => SeccionRutas(
-                        rutas: _rutas,
-                        conductores: _conductores,
-                        procesando: _procesando,
-                        alCrear: _abrirHojaRuta,
-                        alEditar: _abrirHojaRuta,
-                        alActivarDesvio: (ruta, motivo, puntos) =>
-                            _configurarDesvio(
-                              ruta,
-                              activar: true,
-                              motivo: motivo,
-                              puntosDesvio: puntos,
-                            ),
-                        alRestaurar: (ruta) =>
-                            _configurarDesvio(ruta, activar: false),
-                      ),
-                    },
+                      // Sin datos no se dice "aún no tienes": solo falló la carga.
+                    ] else if (_tablero != null) ...[
+                      switch (_seccion) {
+                        _SeccionEmpresa.mapaVivo => SeccionMapaVivo(
+                          viajes: viajes,
+                          alertas: alertas,
+                          filtro: _filtroMapa,
+                          alFiltrar: (f) => setState(() {
+                            _filtroMapa = f;
+                            _busSeleccionado = null;
+                          }),
+                          seleccionadoId: _busSeleccionado,
+                          alSeleccionar: (id) =>
+                              setState(() => _busSeleccionado = id),
+                          rutas: _rutas,
+                          conductores: _conductores,
+                          ahora: _ahora,
+                          actualizadoEn: _actualizadoEn,
+                          errorEnVivo: _errorEnVivo,
+                        ),
+                        _SeccionEmpresa.conductores => SeccionConductores(
+                          conductores: _conductores,
+                          rutas: _rutas,
+                          viajes: viajes,
+                          filtro: _filtroConductores,
+                          alFiltrar: (f) =>
+                              setState(() => _filtroConductores = f),
+                          alVerEnMapa: (viaje) => _verEnMapa(viajeId: viaje.id),
+                          procesando: _procesando,
+                          alRegistrar: _abrirHojaConductor,
+                          alEditar: _abrirHojaConductor,
+                          alDesactivar: (c) =>
+                              _cambiarEstadoConductor(c, activar: false),
+                          alReactivar: (c) =>
+                              _cambiarEstadoConductor(c, activar: true),
+                        ),
+                        _SeccionEmpresa.rutas => SeccionRutas(
+                          rutas: _rutas,
+                          conductores: _conductores,
+                          viajes: viajes,
+                          ahora: _ahora,
+                          filtro: _filtroRutas,
+                          alFiltrar: (f) => setState(() => _filtroRutas = f),
+                          alVerEnMapa: (ruta) => _verEnMapa(
+                            filtro: (porAtender: false, rutaId: ruta.id),
+                          ),
+                          procesando: _procesando,
+                          alCrear: _abrirHojaRuta,
+                          alEditar: _abrirHojaRuta,
+                          alActivarDesvio: (ruta, motivo, puntos) =>
+                              _configurarDesvio(
+                                ruta,
+                                activar: true,
+                                motivo: motivo,
+                                puntosDesvio: puntos,
+                              ),
+                          alRestaurar: (ruta) =>
+                              _configurarDesvio(ruta, activar: false),
+                        ),
+                      },
+                    ],
+                    const SizedBox(height: 26),
+                    BotonAccionBusveeret(
+                      etiqueta: 'Cerrar sesión',
+                      variante: VarianteBotonBusveeret.secundario,
+                      icono: Icons.logout_rounded,
+                      alPresionar: _sesionVencida
+                          ? () async {
+                              await ref
+                                  .read(proveedorSesion.notifier)
+                                  .cerrarSesion();
+                              if (mounted) context.go(RutasApp.acceso);
+                            }
+                          : _cerrarSesion,
+                    ),
                   ],
-                  const SizedBox(height: 26),
-                  BotonAccionBusveeret(
-                    etiqueta: 'Cerrar sesión',
-                    variante: VarianteBotonBusveeret.secundario,
-                    icono: Icons.logout_rounded,
-                    alPresionar: () async {
-                      await ref.read(proveedorSesion.notifier).cerrarSesion();
-                      if (mounted) {
-                        context.go(RutasApp.acceso);
-                      }
-                    },
-                  ),
-                ],
+                ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Código de la empresa que abre su hoja.
+class _BotonMiEmpresa extends StatelessWidget {
+  const _BotonMiEmpresa({
+    required this.empresa,
+    required this.operativa,
+    required this.alTocar,
+  });
+
+  final EmpresaResumen empresa;
+  final bool operativa;
+  final VoidCallback alTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Ver mi empresa',
+      child: InkWell(
+        onTap: alTocar,
+        borderRadius: BorderRadius.circular(10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: InsigniaEstado(
+                  texto: empresa.codigoEmpresa,
+                  tono: operativa
+                      ? TonoInsigniaEstado.activo
+                      : TonoInsigniaEstado.pendiente,
+                ),
+              ),
+              const Icon(Icons.expand_more_rounded, size: 20),
+            ],
           ),
         ),
       ),

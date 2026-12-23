@@ -293,7 +293,14 @@ class ProcesarWebhookWompi:
 
         if estado_wompi == "APPROVED":
             ahora = datetime.now(UTC)
-            vigente_hasta = ahora + timedelta(days=self._configuracion.wompi_dias_vigencia_suscripcion)
+            # Renovar antes de tiempo no debe quitar los días que ya se pagaron.
+            inicio = ahora
+            if empresa.suscripcion_vigente_hasta is not None:
+                vigente_actual = empresa.suscripcion_vigente_hasta
+                if vigente_actual.tzinfo is None:
+                    vigente_actual = vigente_actual.replace(tzinfo=UTC)
+                inicio = max(ahora, vigente_actual)
+            vigente_hasta = inicio + timedelta(days=self._configuracion.wompi_dias_vigencia_suscripcion)
             suscripcion.estado = "aprobada"
             suscripcion.vigente_hasta = vigente_hasta
             suscripcion.registrar_auditoria(

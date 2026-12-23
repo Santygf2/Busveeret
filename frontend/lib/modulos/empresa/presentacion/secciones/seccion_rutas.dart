@@ -7,13 +7,19 @@ import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../widgets/aviso_empresa.dart';
+import '../../dominio/cobertura_ruta.dart';
 import '../../dominio/geometria_ruta.dart';
+import '../../dominio/texto_busqueda.dart';
+import '../widgets/barra_cobertura.dart';
+import '../widgets/filtros_empresa.dart';
 import '../widgets/hoja_desvio.dart';
 import '../widgets/movimiento_empresa.dart';
 import '../widgets/trazado_ruta.dart';
 
+enum FiltroRutas { todas, enServicio, conDesvio, sinConductor, conHuecos }
+
 /// Pestaña "Rutas" del panel de flota: rutas, edición y desvíos temporales.
-class SeccionRutas extends StatelessWidget {
+class SeccionRutas extends StatefulWidget {
   const SeccionRutas({
     super.key,
     required this.rutas,
@@ -23,8 +29,19 @@ class SeccionRutas extends StatelessWidget {
     required this.alEditar,
     required this.alActivarDesvio,
     required this.alRestaurar,
+    required this.viajes,
+    required this.ahora,
+    required this.filtro,
+    required this.alFiltrar,
+    required this.alVerEnMapa,
   });
 
+  /// Buses en la calle ahora.
+  final List<ViajeBusActivo> viajes;
+  final DateTime ahora;
+  final FiltroRutas filtro;
+  final ValueChanged<FiltroRutas> alFiltrar;
+  final ValueChanged<RutaBus> alVerEnMapa;
   final List<RutaBus> rutas;
   final List<ConductorBus> conductores;
   final bool procesando;
@@ -37,8 +54,51 @@ class SeccionRutas extends StatelessWidget {
   final ValueChanged<RutaBus> alRestaurar;
 
   @override
+  State<SeccionRutas> createState() => _SeccionRutasState();
+}
+
+class _SeccionRutasState extends State<SeccionRutas> {
+  final _busquedaCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _busquedaCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
+    final rutas = widget.rutas;
+    final enCalle = <String, int>{};
+    for (final v in widget.viajes) {
+      enCalle[v.rutaId] = (enCalle[v.rutaId] ?? 0) + 1;
+    }
+    final coberturas = {
+      for (final r in rutas)
+        r.id: CoberturaRuta.leer(r, widget.conductores, widget.ahora),
+    };
+    bool cumple(RutaBus r, FiltroRutas filtro) => switch (filtro) {
+      FiltroRutas.todas => true,
+      FiltroRutas.enServicio => enCalle.containsKey(r.id),
+      FiltroRutas.conDesvio => r.tieneDesvioActivo,
+      FiltroRutas.sinConductor => coberturas[r.id]!.conductores == 0,
+      FiltroRutas.conHuecos => coberturas[r.id]!.incompleta,
+    };
+    int contar(FiltroRutas f) => rutas.where((r) => cumple(r, f)).length;
+    final visibles = [
+      for (final r in rutas)
+        if (cumple(r, widget.filtro) &&
+            TextoBusqueda.coincide(_busquedaCtrl.text, [
+              r.nombre,
+              r.origen,
+              r.destino,
+              if (r.usaParadas)
+                for (final p in r.paradas) p.nombre,
+            ]))
+          r,
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -46,11 +106,48 @@ class SeccionRutas extends StatelessWidget {
           child: BotonAccionBusveeret(
             etiqueta: 'Crear ruta de bus',
             icono: Icons.alt_route_rounded,
-            cargando: procesando,
-            alPresionar: alCrear,
+            cargando: widget.procesando,
+            alPresionar: widget.alCrear,
           ),
         ),
         const SizedBox(height: 16),
+        if (rutas.isNotEmpty) ...[
+          BuscadorEmpresa(
+            controlador: _busquedaCtrl,
+            ayuda: 'Ruta, barrio o parada',
+            alCambiar: () => setState(() {}),
+          ),
+          const SizedBox(height: 12),
+          FiltrosEmpresa<FiltroRutas>(
+            opciones: [
+              for (final (filtro, nombre) in const [
+                (FiltroRutas.todas, 'Todas'),
+                (FiltroRutas.enServicio, 'Con buses ahora'),
+                (FiltroRutas.conDesvio, 'Con desvío'),
+                (FiltroRutas.sinConductor, 'Sin conductor'),
+                (FiltroRutas.conHuecos, 'Horas sin cubrir'),
+              ])
+                if (filtro == FiltroRutas.todas ||
+                    filtro == widget.filtro ||
+                    contar(filtro) > 0)
+                  (valor: filtro, nombre: nombre, cantidad: contar(filtro)),
+            ],
+            seleccionada: widget.filtro,
+            alSeleccionar: widget.alFiltrar,
+          ),
+          const SizedBox(height: 14),
+          if (visibles.isEmpty)
+            SinResultadosEmpresa(
+              icono: Icons.alt_route_rounded,
+              texto: 'Ninguna ruta coincide con la búsqueda.',
+              etiquetaLimpiar: 'Ver todas las rutas',
+              alLimpiar: () {
+                _busquedaCtrl.clear();
+                setState(() {});
+                widget.alFiltrar(FiltroRutas.todas);
+              },
+            ),
+        ],
         if (rutas.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 28),
@@ -60,21 +157,28 @@ class SeccionRutas extends StatelessWidget {
               style: tema.textTheme.bodyMedium,
             ),
           ),
-        for (final ruta in rutas) ...[
+        for (final ruta in visibles) ...[
           _FichaRuta(
             key: ValueKey(ruta.id),
             ruta: ruta,
-            conductoresAsignados: conductores
-                .where((c) => c.activo && c.rutaHabitualId == ruta.id)
-                .length,
-            procesando: procesando,
-            alEditar: () => alEditar(ruta),
+            cobertura: coberturas[ruta.id]!,
+            ahora: widget.ahora,
+            busesAhora: enCalle[ruta.id] ?? 0,
+            procesando: widget.procesando,
+            alEditar: () => widget.alEditar(ruta),
+            alVerEnMapa: () => widget.alVerEnMapa(ruta),
             alActivarDesvio: (motivo, puntos) =>
-                alActivarDesvio(ruta, motivo, puntos),
-            alRestaurar: () => alRestaurar(ruta),
+                widget.alActivarDesvio(ruta, motivo, puntos),
+            alRestaurar: () => widget.alRestaurar(ruta),
           ),
           const SizedBox(height: 12),
         ],
+        if (visibles.isNotEmpty && visibles.length < rutas.length)
+          Text(
+            'Mostrando ${visibles.length} de ${rutas.length}',
+            textAlign: TextAlign.center,
+            style: tema.textTheme.labelMedium,
+          ),
       ],
     );
   }
@@ -84,17 +188,23 @@ class _FichaRuta extends StatefulWidget {
   const _FichaRuta({
     super.key,
     required this.ruta,
-    required this.conductoresAsignados,
+    required this.cobertura,
+    required this.ahora,
+    required this.busesAhora,
     required this.procesando,
     required this.alEditar,
+    required this.alVerEnMapa,
     required this.alActivarDesvio,
     required this.alRestaurar,
   });
 
   final RutaBus ruta;
-  final int conductoresAsignados;
+  final CoberturaRuta cobertura;
+  final DateTime ahora;
+  final int busesAhora;
   final bool procesando;
   final VoidCallback alEditar;
+  final VoidCallback alVerEnMapa;
   final void Function(String motivo, List<CoordenadaGeo> puntos)
   alActivarDesvio;
   final VoidCallback alRestaurar;
@@ -236,13 +346,17 @@ class _FichaRutaState extends State<_FichaRuta> {
                   ),
                 _Dato(
                   icono: Icons.badge_outlined,
-                  texto: widget.conductoresAsignados == 1
+                  texto: widget.cobertura.conductores == 1
                       ? '1 conductor'
-                      : '${widget.conductoresAsignados} conductores',
-                  alerta: widget.conductoresAsignados == 0,
+                      : '${widget.cobertura.conductores} conductores',
+                  alerta: widget.cobertura.conductores == 0,
                 ),
               ],
             ),
+            if (widget.cobertura.conductores > 0) ...[
+              const SizedBox(height: 14),
+              BarraCobertura(cobertura: widget.cobertura, ahora: widget.ahora),
+            ],
             const SizedBox(height: 14),
             if (ruta.tieneDesvioActivo) ...[
               AvisoEmpresa(
@@ -335,13 +449,25 @@ class _FichaRutaState extends State<_FichaRuta> {
               ),
             ],
             const SizedBox(height: 4),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: widget.procesando ? null : widget.alEditar,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Editar ruta'),
-              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              children: [
+                if (widget.busesAhora > 0)
+                  TextButton.icon(
+                    onPressed: widget.alVerEnMapa,
+                    icon: const Icon(Icons.my_location_rounded, size: 18),
+                    label: Text(
+                      widget.busesAhora == 1
+                          ? 'Ver su bus'
+                          : 'Ver sus ${widget.busesAhora} buses',
+                    ),
+                  ),
+                TextButton.icon(
+                  onPressed: widget.procesando ? null : widget.alEditar,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: const Text('Editar ruta'),
+                ),
+              ],
             ),
           ],
         ),
