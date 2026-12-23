@@ -12,6 +12,15 @@ import '../../reportes_ia/modelos/modelos_reportes_ia.dart';
 /// Marcador interno para distinguir "no cambiar" de "poner en null" en [EstadoCabinaConductor.copiarCon].
 const Object _sinCambio = Object();
 
+/// Códigos del backend que indican que el viaje ya no está en curso en el servidor.
+const Set<String> codigosViajeNoActivo = {
+  'SIN_VIAJE_ACTIVO',
+  'VIAJE_NO_ACTIVO',
+};
+
+/// Código del backend cuando el conductor ya tiene un viaje en curso.
+const String codigoViajeYaEnCurso = 'VIAJE_YA_EN_CURSO';
+
 /// Cada cuánto se consulta la ruta mientras está en curso, para detectar desvíos de la empresa.
 const Duration intervaloActualizacionRuta = Duration(minutes: 1);
 
@@ -228,17 +237,53 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
         ? ruta.geometriaVigente.first
         : const CoordenadaGeo(latitud: 3.4516, longitud: -76.5320);
 
-    await _ejecutarOperacion(() async {
-      final viaje = await _repositorioFlota.iniciarViajeConductor(
-        rutaId: ruta.id,
-        latitudInicial: puntoInicio.latitud,
-        longitudInicial: puntoInicio.longitud,
-        turnosConductor: state.turnos,
-        ahora: ahora,
+    await _ejecutarOperacion(
+      () async {
+        final viaje = await _repositorioFlota.iniciarViajeConductor(
+          rutaId: ruta.id,
+          latitudInicial: puntoInicio.latitud,
+          longitudInicial: puntoInicio.longitud,
+          turnosConductor: state.turnos,
+          ahora: ahora,
+        );
+        if (!ref.mounted) return;
+        state = state.copiarCon(viajeActivo: viaje, pulsosEnviados: 1);
+      },
+      alFallar: (e) async {
+        if (e.codigoInterno == codigoViajeYaEnCurso) {
+          await _recuperarViajeEnCurso();
+        }
+      },
+    );
+  }
+
+  /// Trae del servidor el viaje que ya estaba en curso (por ejemplo, iniciado
+  /// desde otro dispositivo) para que el conductor lo continúe.
+  Future<void> _recuperarViajeEnCurso() async {
+    try {
+      final viaje = await _repositorioFlota.obtenerViajeActivoConductor();
+      if (!ref.mounted || viaje == null) return;
+      state = state.copiarCon(
+        viajeActivo: viaje,
+        rutaSeleccionadaId: viaje.rutaId,
+        error: 'Ya tenías una ruta en curso. La recuperamos para que la continúes.',
       );
-      if (!ref.mounted) return;
-      state = state.copiarCon(viajeActivo: viaje, pulsosEnviados: 1);
-    });
+    } on ExcepcionApi {
+      // Se conserva el mensaje original del servidor.
+    }
+  }
+
+  /// Si el servidor indica que el viaje ya no está en curso, la cabina deja de
+  /// mostrarlo como activo para que el conductor pueda iniciar otro.
+  Future<void> _soltarViajeSiYaNoEstaActivo(ExcepcionApi e) async {
+    if (!codigosViajeNoActivo.contains(e.codigoInterno) || !ref.mounted) {
+      return;
+    }
+    state = state.copiarCon(
+      viajeActivo: null,
+      pulsosEnviados: 0,
+      error: 'Esta ruta ya estaba finalizada. Puedes iniciar una nueva.',
+    );
   }
 
   /// Envía un pulso de telemetría GPS del viaje en curso.
@@ -261,7 +306,7 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
         viajeActivo: viaje,
         pulsosEnviados: state.pulsosEnviados + 1,
       );
-    });
+    }, alFallar: _soltarViajeSiYaNoEstaActivo);
   }
 
   /// Publica una anomalía del conductor. Retorna `true` si se publicó.
@@ -290,12 +335,19 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
       await _repositorioFlota.finalizarViajeConductor();
       if (!ref.mounted) return;
       state = state.copiarCon(viajeActivo: null, pulsosEnviados: 0);
-    });
+    }, alFallar: _soltarViajeSiYaNoEstaActivo);
   }
 
   /// Envuelve una operación con el indicador `procesando` y el manejo de [ExcepcionApi].
+  ///
+  /// Ignora el pedido si ya hay otra operación en curso (evita dobles toques).
+  /// [alFallar] permite reaccionar a códigos específicos del servidor.
   /// Retorna `true` si terminó sin errores.
-  Future<bool> _ejecutarOperacion(Future<void> Function() operacion) async {
+  Future<bool> _ejecutarOperacion(
+    Future<void> Function() operacion, {
+    Future<void> Function(ExcepcionApi error)? alFallar,
+  }) async {
+    if (state.procesando) return false;
     state = state.copiarCon(procesando: true, error: null);
     try {
       await operacion();
@@ -303,6 +355,7 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
     } on ExcepcionApi catch (e) {
       if (ref.mounted) {
         state = state.copiarCon(error: e.mensaje);
+        await alFallar?.call(e);
       }
       return false;
     } finally {

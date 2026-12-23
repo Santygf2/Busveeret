@@ -784,6 +784,96 @@ void main() {
       },
     );
   });
+
+  group('Sincronización con el servidor y dobles toques', () {
+    Future<void> montarYIniciar(
+      WidgetTester tester,
+      RepositorioFlotaBusSimulado repositorio,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: crearOverridesSimulados(repositorioFlota: repositorio),
+          child: MaterialApp(
+            theme: TemaBusveeret.cabinaOscura,
+            home: PantallaConductorBus(
+              relojActual: () => DateTime(2026, 12, 17, 10, 0),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Iniciar ruta'));
+      await tester.tap(find.text('Iniciar ruta'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('si la ruta ya estaba en curso en el servidor, la recupera', (
+      tester,
+    ) async {
+      await montarYIniciar(tester, _RepositorioViajeYaIniciado());
+
+      expect(find.text('Ruta en curso'), findsOneWidget);
+      expect(
+        find.text(
+          'Ya tenías una ruta en curso. La recuperamos para que la continúes.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('si la ruta ya estaba finalizada en el servidor, la suelta', (
+      tester,
+    ) async {
+      await montarYIniciar(tester, _RepositorioViajeCerradoEnServidor());
+      expect(find.text('Ruta en curso'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Finalizar ruta'));
+      await tester.tap(find.text('Finalizar ruta'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cabina de turno'), findsOneWidget);
+      expect(
+        find.text('Esta ruta ya estaba finalizada. Puedes iniciar una nueva.'),
+        findsOneWidget,
+      );
+      expect(find.text('Iniciar ruta'), findsOneWidget);
+    });
+
+    test(
+      'ignora un segundo toque mientras otra acción está en curso',
+      () async {
+        final contenedor = ProviderContainer(
+          overrides: crearOverridesSimulados(
+            repositorioFlota: RepositorioFlotaBusSimulado(
+              retardoSimulado: const Duration(milliseconds: 30),
+            ),
+          ),
+        );
+        addTearDown(contenedor.dispose);
+        final suscripcion = contenedor.listen(
+          proveedorCabinaConductor,
+          (_, _) {},
+        );
+        addTearDown(suscripcion.close);
+        final controlador = contenedor.read(proveedorCabinaConductor.notifier);
+
+        await controlador.cargarCabina();
+        await controlador.iniciarRuta(ahora: DateTime(2026, 12, 17, 10, 0));
+        expect(contenedor.read(proveedorCabinaConductor).enRuta, isTrue);
+
+        final resultados = await Future.wait([
+          controlador.finalizarRuta(),
+          controlador.finalizarRuta(),
+        ]);
+
+        expect(resultados, [isTrue, isFalse]);
+        expect(contenedor.read(proveedorCabinaConductor).enRuta, isFalse);
+        expect(contenedor.read(proveedorCabinaConductor).error, isNull);
+      },
+    );
+  });
 }
 
 /// Sesión de Conductor de Bus fija para pruebas.
@@ -839,5 +929,47 @@ class _RepositorioQueFallaUnaVez extends RepositorioFlotaBusSimulado {
       );
     }
     return super.listarRutas();
+  }
+}
+
+/// Simula que la ruta ya se había iniciado desde otro dispositivo: el servidor
+/// responde 409 `VIAJE_YA_EN_CURSO` y luego devuelve ese viaje como activo.
+class _RepositorioViajeYaIniciado extends RepositorioFlotaBusSimulado {
+  _RepositorioViajeYaIniciado() : super(retardoSimulado: Duration.zero);
+
+  @override
+  Future<ViajeBusActivo> iniciarViajeConductor({
+    required String rutaId,
+    required double latitudInicial,
+    required double longitudInicial,
+    required List<TurnoHorario> turnosConductor,
+    DateTime? ahora,
+  }) async {
+    await super.iniciarViajeConductor(
+      rutaId: rutaId,
+      latitudInicial: latitudInicial,
+      longitudInicial: longitudInicial,
+      turnosConductor: turnosConductor,
+      ahora: ahora,
+    );
+    throw const ExcepcionApi(
+      mensaje: 'Ya tienes una ruta en curso. Debes finalizarla antes de iniciar otra.',
+      codigoEstado: 409,
+      codigoInterno: 'VIAJE_YA_EN_CURSO',
+    );
+  }
+}
+
+/// Simula que el viaje ya fue cerrado en el servidor: finalizar responde 404.
+class _RepositorioViajeCerradoEnServidor extends RepositorioFlotaBusSimulado {
+  _RepositorioViajeCerradoEnServidor() : super(retardoSimulado: Duration.zero);
+
+  @override
+  Future<ViajeBusActivo> finalizarViajeConductor() async {
+    throw const ExcepcionApi(
+      mensaje: 'No tienes un viaje activo para finalizar.',
+      codigoEstado: 404,
+      codigoInterno: 'SIN_VIAJE_ACTIVO',
+    );
   }
 }
