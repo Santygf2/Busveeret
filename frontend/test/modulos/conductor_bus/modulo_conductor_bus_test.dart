@@ -9,6 +9,7 @@ import 'package:busveeret_app/modulos/conductor_bus/presentacion/widgets/indicad
 import 'package:busveeret_app/modulos/conductor_bus/rutas_conductor_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/datos/repositorio_flota_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/modelos/modelos_flota_bus.dart';
+import 'package:busveeret_app/nucleo/red/cliente_api.dart';
 import 'package:busveeret_app/modulos/reportes_ia/datos/repositorio_reportes_ia.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -572,7 +573,7 @@ void main() {
     );
   });
 
-  group('Rutas asignadas y recorrido en curso', () {
+  group('Rutas, paradas, errores y cierre de sesión', () {
     Future<void> montar(
       WidgetTester tester, {
       required RepositorioFlotaBusSimulado repositorio,
@@ -652,6 +653,26 @@ void main() {
       expect(find.text('Ruta en curso'), findsNothing);
     });
 
+    testWidgets('si falla la carga ofrece volver a cargar y se recupera', (
+      tester,
+    ) async {
+      final repositorio = _RepositorioQueFallaUnaVez();
+      await montar(tester, repositorio: repositorio);
+
+      expect(
+        find.text('Sin conexión con el servidor de flota.'),
+        findsOneWidget,
+      );
+      expect(find.text('Selecciona tu ruta asignada'), findsNothing);
+
+      await tester.tap(find.text('Volver a cargar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sin conexión con el servidor de flota.'), findsNothing);
+      expect(find.text('Selecciona tu ruta asignada'), findsOneWidget);
+      expect(find.text('Ruta E21 - Norte Sur'), findsOneWidget);
+    });
+
     testWidgets(
       'con la ruta en curso muestra su nombre y las paradas autorizadas',
       (tester) async {
@@ -682,6 +703,84 @@ void main() {
           ),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets('advierte antes de cerrar sesión con la ruta en curso', (
+      tester,
+    ) async {
+      await montar(
+        tester,
+        repositorio: RepositorioFlotaBusSimulado(
+          retardoSimulado: Duration.zero,
+        ),
+      );
+      await tester.ensureVisible(find.text('Iniciar ruta'));
+      await tester.tap(find.text('Iniciar ruta'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Cerrar sesión'));
+      await tester.tap(find.text('Cerrar sesión'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tienes una ruta en curso'), findsOneWidget);
+
+      await tester.tap(find.text('Seguir en cabina'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tienes una ruta en curso'), findsNothing);
+      expect(find.text('Ruta en curso'), findsOneWidget);
+    });
+  });
+
+  group('Navegación del módulo con sesión', () {
+    testWidgets(
+      'con sesión iniciada, volver al acceso lleva directo a la cabina '
+      'y cerrar sesión sin ruta en curso sale al acceso general',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(430, 1800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final enrutador = GoRouter(
+          initialLocation: RutasApp.accesoConductorBus,
+          routes: [
+            ...rutasModuloConductorBus(),
+            GoRoute(
+              path: RutasApp.acceso,
+              builder: (_, _) => const Scaffold(body: Text('Acceso general')),
+            ),
+          ],
+        );
+        addTearDown(enrutador.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: crearOverridesSimulados(),
+            child: MaterialApp.router(routerConfig: enrutador),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final campos = find.byType(TextFormField);
+        await tester.enterText(campos.at(0), '1020304050');
+        await tester.enterText(campos.at(1), 'BUS-A1B2C3');
+        await tester.ensureVisible(find.text('Ingresar a cabina'));
+        await tester.tap(find.text('Ingresar a cabina'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cabina de turno'), findsOneWidget);
+
+        // Con sesión activa, el acceso a cabina redirige a la cabina.
+        enrutador.go(RutasApp.accesoConductorBus);
+        await tester.pumpAndSettle();
+        expect(find.text('Cabina de turno'), findsOneWidget);
+        expect(find.text('Acceso a cabina'), findsNothing);
+
+        // Sin ruta en curso, cerrar sesión sale directo (sin advertencia).
+        await tester.ensureVisible(find.text('Cerrar sesión'));
+        await tester.tap(find.text('Cerrar sesión'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Acceso general'), findsOneWidget);
       },
     );
   });
@@ -722,4 +821,23 @@ class _RepositorioSinRutas extends RepositorioFlotaBusSimulado {
 
   @override
   Future<List<RutaBus>> listarRutas() async => const [];
+}
+
+/// Repositorio que falla la primera carga de rutas y luego responde normal.
+class _RepositorioQueFallaUnaVez extends RepositorioFlotaBusSimulado {
+  _RepositorioQueFallaUnaVez() : super(retardoSimulado: Duration.zero);
+
+  bool _yaFallo = false;
+
+  @override
+  Future<List<RutaBus>> listarRutas() async {
+    if (!_yaFallo) {
+      _yaFallo = true;
+      throw const ExcepcionApi(
+        mensaje: 'Sin conexión con el servidor de flota.',
+        codigoEstado: 503,
+      );
+    }
+    return super.listarRutas();
+  }
 }

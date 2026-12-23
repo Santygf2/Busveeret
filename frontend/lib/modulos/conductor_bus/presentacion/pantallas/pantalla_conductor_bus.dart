@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/rutas/rutas_app.dart';
+import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../app/tema/tema_busveeret.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
@@ -94,7 +95,13 @@ class PantallaConductorBus extends ConsumerWidget {
                         ),
                         const SizedBox(height: 18),
                         if (estado.error != null) ...[
-                          AvisoErrorCabina(mensaje: estado.error!),
+                          AvisoErrorCabina(
+                            mensaje: estado.error!,
+                            // Si no cargó nada, se ofrece volver a intentarlo.
+                            alReintentar: _cargaFallida(estado)
+                                ? controlador.cargarCabina
+                                : null,
+                          ),
                           const SizedBox(height: 16),
                         ],
                         if (estado.cargando)
@@ -120,21 +127,15 @@ class PantallaConductorBus extends ConsumerWidget {
                             alFinalizarRuta: () =>
                                 _finalizarRuta(context, controlador),
                           )
-                        else
+                        else if (!_cargaFallida(estado))
                           _construirSelector(estado, controlador),
                         const SizedBox(height: 26),
                         BotonAccionBusveeret(
                           etiqueta: 'Cerrar sesión',
                           variante: VarianteBotonBusveeret.secundario,
                           icono: Icons.logout_rounded,
-                          alPresionar: () async {
-                            await ref
-                                .read(proveedorSesion.notifier)
-                                .cerrarSesion();
-                            if (context.mounted) {
-                              context.go(RutasApp.acceso);
-                            }
-                          },
+                          alPresionar: () =>
+                              _cerrarSesion(context, ref, estado.enRuta),
                         ),
                       ],
                     ),
@@ -167,6 +168,59 @@ class PantallaConductorBus extends ConsumerWidget {
           ? () => controlador.iniciarRuta(ahora: _ahora)
           : null,
     );
+  }
+
+  /// `true` si la carga inicial falló y no hay nada que mostrar en la cabina.
+  static bool _cargaFallida(EstadoCabinaConductor estado) =>
+      estado.error != null &&
+      !estado.cargando &&
+      !estado.enRuta &&
+      estado.rutas.isEmpty;
+
+  /// Cierra sesión; si hay una ruta en curso, primero advierte al conductor.
+  Future<void> _cerrarSesion(
+    BuildContext context,
+    WidgetRef ref,
+    bool enRuta,
+  ) async {
+    if (enRuta) {
+      final confirmado = await showDialog<bool>(
+        context: context,
+        // El diálogo se abre fuera del tema de cabina: se le aplica para que
+        // el título y el texto se lean sobre el fondo oscuro.
+        builder: (contextoDialogo) => Theme(
+          data: TemaBusveeret.cabinaOscura,
+          child: AlertDialog(
+            backgroundColor: ColoresBusveeret.superficieCabina,
+            titleTextStyle: TemaBusveeret.cabinaOscura.textTheme.titleLarge
+                ?.copyWith(color: ColoresBusveeret.tintaClara),
+            contentTextStyle: TemaBusveeret.cabinaOscura.textTheme.bodyMedium
+                ?.copyWith(color: ColoresBusveeret.tintaClaraSecundaria),
+            title: const Text('Tienes una ruta en curso'),
+            content: const Text(
+              'Si cierras sesión sin finalizarla, tu bus seguirá apareciendo en ruta '
+              'para tu empresa y los pasajeros. Finaliza la ruta antes de salir.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(contextoDialogo).pop(false),
+                child: const Text('Seguir en cabina'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(contextoDialogo).pop(true),
+                child: const Text('Cerrar sesión igual'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (confirmado != true) return;
+    }
+
+    await ref.read(proveedorSesion.notifier).cerrarSesion();
+    if (context.mounted) {
+      context.go(RutasApp.acceso);
+    }
   }
 
   /// Texto del aviso si cambió el desvío de la misma ruta en curso; `null` si no.

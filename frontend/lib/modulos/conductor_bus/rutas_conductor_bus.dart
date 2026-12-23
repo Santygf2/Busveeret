@@ -15,6 +15,8 @@ import 'presentacion/pantallas/pantalla_conductor_bus.dart';
 List<RouteBase> rutasModuloConductorBus() => [
   GoRoute(
     path: RutasApp.accesoConductorBus,
+    redirect: (context, _) =>
+        _hayConductorBusEnSesion(context) ? RutasApp.panelConductorBus : null,
     pageBuilder: (context, state) => CustomTransitionPage<void>(
       key: state.pageKey,
       transitionDuration: const Duration(milliseconds: 220),
@@ -40,7 +42,8 @@ String? redirigirSinSesionConductorBus(BuildContext context, GoRouterState _) {
   return _hayConductorBusEnSesion(context) ? null : RutasApp.accesoConductorBus;
 }
 
-/// `true` si hay una sesión activa con rol Conductor de Bus.
+/// `true` si hay una sesión activa con rol Conductor de Bus. Si ya la hay, el
+/// acceso a cabina lleva directo a la cabina en vez de pedir los datos otra vez.
 bool _hayConductorBusEnSesion(BuildContext context) {
   final sesion = ProviderScope.containerOf(
     context,
