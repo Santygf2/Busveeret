@@ -136,7 +136,8 @@ class _TarjetaPulso extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Flexible(
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 120),
                 child: Text(
                   EtiquetasFlota.codigoRuta(pulso.ruta.nombre),
                   maxLines: 1,
@@ -148,11 +149,11 @@ class _TarjetaPulso extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Flexible(
+              Expanded(
                 child: Text(
                   separacion == null
                       ? '$cantidad ${cantidad == 1 ? 'bus' : 'buses'}'
-                      : '$cantidad buses · mayor hueco ${_distancia(separacion)}',
+                      : '$cantidad buses · mayor hueco ${_distancia(separacion).replaceAll(' ', '\u00A0')}',
                   textAlign: TextAlign.end,
                   style: suave,
                 ),

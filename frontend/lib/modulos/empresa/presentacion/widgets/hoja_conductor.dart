@@ -167,6 +167,7 @@ class _HojaConductorState extends State<HojaConductor> {
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
             child: Form(
               key: _llave,
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

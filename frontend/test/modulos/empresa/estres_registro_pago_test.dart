@@ -170,6 +170,28 @@ void main() {
     expect(nit.controller.text.length, 30);
   });
 
+  testWidgets('al pagar, la pantalla baja hasta el resultado', (tester) async {
+    await _abrirRegistro(tester, ancho: 360);
+    await _registrarConDatosLargos(tester);
+    tester.view.physicalSize = const Size(360, 720);
+    await tester.pumpAndSettle();
+
+    // El botón queda pegado al borde inferior, como lo deja el dedo.
+    final boton = find.text('Pagar con Wompi');
+    final lista = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    lista.position.jumpTo(
+      lista.position.pixels + tester.getRect(boton).bottom - 700,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(boton);
+    await tester.pumpAndSettle();
+
+    final resultado = tester.getRect(
+      find.byIcon(Icons.hourglass_top_rounded).last,
+    );
+    expect(resultado.top, inInclusiveRange(0, 720 * 0.6));
+  });
+
   testWidgets('Pago Wompi cumple las reglas de accesibilidad', (tester) async {
     final semantica = tester.ensureSemantics();
     // Texto oscuro en el botón principal compartido (contraste 2,7:1 con

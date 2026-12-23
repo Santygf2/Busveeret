@@ -330,16 +330,25 @@ class _PantallaRegistroEmpresaState
     return null;
   }
 
+  /// Fuera del recorrido de foco: la tecla "siguiente" del teclado debe pasar
+  /// al próximo campo y no detenerse en el ojo.
   Widget _botonVerContrasena() {
-    return IconButton(
-      onPressed: () => setState(() => _ocultarContrasena = !_ocultarContrasena),
-      tooltip: _ocultarContrasena ? 'Mostrar contraseña' : 'Ocultar contraseña',
-      icon: Icon(
-        _ocultarContrasena
-            ? Icons.visibility_outlined
-            : Icons.visibility_off_outlined,
-        size: 20,
-        color: _EscenaEmpresa.textoSuave,
+    return Focus(
+      canRequestFocus: false,
+      descendantsAreTraversable: false,
+      child: IconButton(
+        onPressed: () =>
+            setState(() => _ocultarContrasena = !_ocultarContrasena),
+        tooltip: _ocultarContrasena
+            ? 'Mostrar contraseña'
+            : 'Ocultar contraseña',
+        icon: Icon(
+          _ocultarContrasena
+              ? Icons.visibility_outlined
+              : Icons.visibility_off_outlined,
+          size: 20,
+          color: _EscenaEmpresa.textoSuave,
+        ),
       ),
     );
   }
@@ -682,6 +691,7 @@ class _PantallaRegistroEmpresaState
           child: KeyedSubtree(
             key: ValueKey(_paso),
             child: Form(
+              autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               key: _llavesPasos[_paso],
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -727,6 +737,7 @@ class _PantallaRegistroEmpresaState
 
   Widget _formularioLogin() {
     return Form(
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       key: _llaveFormularioLogin,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

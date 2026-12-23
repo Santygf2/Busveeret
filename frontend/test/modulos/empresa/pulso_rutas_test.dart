@@ -169,6 +169,19 @@ void main() {
     expect(tocado, 'b');
   });
 
+  testWidgets('el resumen de la ruta usa todo el ancho libre', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app([_bus('a', 3.41), _bus('b', 3.45), _bus('c', 3.452)]),
+    );
+    final encabezado = find.textContaining('mayor hueco');
+    expect(encabezado, findsOneWidget);
+    // Antes solo tenía la mitad de la tarjeta y "km" saltaba de línea.
+    expect(tester.getSize(encabezado).width, greaterThan(190));
+  });
+
   testWidgets('el bus se desliza hasta su nueva posición', (tester) async {
     double x() =>
         tester.getCenter(find.bySemanticsLabel(RegExp('Bus de Jairo'))).dx;

@@ -80,6 +80,46 @@ void main() {
     expect(find.text('901555666-2'), findsOneWidget);
   });
 
+  testWidgets('el error de un campo se quita en cuanto se corrige', (
+    tester,
+  ) async {
+    await _abrir(tester, const PantallaRegistroEmpresa());
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ingresa la razón social.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Expreso Palmira');
+    await tester.pumpAndSettle();
+    expect(find.text('Ingresa la razón social.'), findsNothing);
+  });
+
+  testWidgets('"siguiente" en la contraseña pasa a confirmarla', (
+    tester,
+  ) async {
+    await _abrir(tester, const PantallaRegistroEmpresa());
+    var campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(0), 'Expreso Palmira');
+    await tester.enterText(campos.at(1), '901555666-2');
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(0), 'operaciones@expreso.co');
+    await tester.enterText(campos.at(1), '6025550101');
+    await tester.enterText(campos.at(2), 'Carrera 1 # 70-115, Cali');
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+
+    campos = find.byType(TextFormField);
+    expect(campos, findsNWidgets(2));
+    await tester.showKeyboard(campos.at(0));
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    final confirmar = tester.widget<EditableText>(
+      find.descendant(of: campos.at(1), matching: find.byType(EditableText)),
+    );
+    expect(confirmar.focusNode.hasFocus, isTrue);
+  });
+
   testWidgets('atrás en Conductores vuelve al mapa y allí sale de la app', (
     tester,
   ) async {

@@ -46,6 +46,7 @@ class _PantallaPagoWompiEmpresaState
   bool _procesandoPago = false;
   String? _error;
   Timer? _verificacion;
+  final GlobalKey _llaveCheckout = GlobalKey();
   late final AppLifecycleListener _cicloVida;
 
   @override
@@ -79,6 +80,23 @@ class _PantallaPagoWompiEmpresaState
       _intervaloVerificacion,
       (_) => _cargarEstadoEmpresa(automatica: true),
     );
+  }
+
+  /// En un celular el resultado queda debajo del recibo: se acerca a la vista
+  /// para que se note que el botón respondió.
+  void _mostrarCheckout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final destino = _llaveCheckout.currentContext;
+      if (!mounted || destino == null) return;
+      Scrollable.ensureVisible(
+        destino,
+        alignment: 0.3,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 280),
+        curve: const Cubic(0.77, 0, 0.175, 1),
+      );
+    });
   }
 
   void _aplicarDetalle(EstadoEmpresaDetalle detalle) {
@@ -151,6 +169,7 @@ class _PantallaPagoWompiEmpresaState
         _checkoutActivo = checkout;
         _detalle = detalle;
       });
+      _mostrarCheckout();
       _vigilarPago();
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
@@ -400,7 +419,7 @@ class _PantallaPagoWompiEmpresaState
           ),
         )
       else ...[
-        _ResumenCheckoutWompi(checkout: checkout),
+        _ResumenCheckoutWompi(key: _llaveCheckout, checkout: checkout),
         const SizedBox(height: 14),
         if (ConfiguracionEntorno.usarModoSimulado) ...[
           _PanelSandbox(
@@ -412,8 +431,12 @@ class _PantallaPagoWompiEmpresaState
         ] else ...[
           PresionableEmpresa(
             child: BotonAccionBusveeret(
-              etiqueta: 'Abrir Wompi para pagar',
-              icono: Icons.open_in_new_rounded,
+              etiqueta: puedeAbrirEnlaces
+                  ? 'Abrir Wompi para pagar'
+                  : 'Copiar enlace de pago',
+              icono: puedeAbrirEnlaces
+                  ? Icons.open_in_new_rounded
+                  : Icons.link_rounded,
               alPresionar: () => _abrirWompi(checkout.urlCheckout),
             ),
           ),
@@ -450,7 +473,7 @@ String _formatearFecha(DateTime fecha) =>
     '${fecha.day} de ${_meses[fecha.month - 1]} de ${fecha.year}';
 
 class _ResumenCheckoutWompi extends StatelessWidget {
-  const _ResumenCheckoutWompi({required this.checkout});
+  const _ResumenCheckoutWompi({super.key, required this.checkout});
 
   final CheckoutWompi checkout;
 
