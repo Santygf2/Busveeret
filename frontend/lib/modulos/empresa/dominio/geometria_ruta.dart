@@ -129,6 +129,48 @@ abstract final class GeometriaRuta {
     return mejor;
   }
 
+  /// Dónde sale, por dónde pasa y dónde vuelve el bus.
+  static const int minimoPuntosDesvio = 3;
+
+  /// Recorrido completo con un desvío: conserva [habitual] hasta el primer
+  /// punto de [desvio], sigue sus puntos intermedios y retoma la ruta en el
+  /// último. Vacío si aún no hay puntos suficientes.
+  ///
+  /// El primer y el último punto se ajustan a la ruta, y si el tramo se marcó
+  /// en sentido contrario al del bus se invierte.
+  static List<CoordenadaGeo> empalmarDesvio(
+    List<CoordenadaGeo> habitual,
+    List<CoordenadaGeo> desvio,
+  ) {
+    if (habitual.length < 2 || desvio.length < minimoPuntosDesvio) {
+      return const [];
+    }
+    var puntos = desvio;
+    var salida = proyectar(puntos.first, habitual);
+    var regreso = proyectar(puntos.last, habitual);
+    if (salida > regreso) {
+      puntos = puntos.reversed.toList();
+      (salida, regreso) = (regreso, salida);
+    }
+
+    final antes = <CoordenadaGeo>[];
+    final despues = <CoordenadaGeo>[];
+    var recorrido = 0.0;
+    for (var i = 0; i < habitual.length; i++) {
+      if (i > 0) recorrido += metrosEntre(habitual[i - 1], habitual[i]);
+      // Margen de 1 m para no repetir un vértice que coincide con el empalme.
+      if (recorrido < salida - 1) antes.add(habitual[i]);
+      if (recorrido > regreso + 1) despues.add(habitual[i]);
+    }
+    return [
+      ...antes,
+      puntoA(habitual, salida).punto,
+      ...puntos.sublist(1, puntos.length - 1),
+      puntoA(habitual, regreso).punto,
+      ...despues,
+    ];
+  }
+
   /// Punto cardinal en español para un rumbo ("Sur", "Nororiente"...).
   static String puntoCardinal(double grados) {
     const nombres = [

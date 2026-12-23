@@ -150,6 +150,7 @@ class _PintorTrazado extends CustomPainter {
     required this.desvio,
     required this.paleta,
     required this.detallado,
+    this.marcasDesvio = const [],
   });
 
   final MarcoMapaRuta marco;
@@ -158,6 +159,9 @@ class _PintorTrazado extends CustomPainter {
   final List<CoordenadaGeo> desvio;
   final _PaletaTrazado paleta;
   final bool detallado;
+
+  /// Puntos que la persona va tocando al dibujar un desvío.
+  final List<CoordenadaGeo> marcasDesvio;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -210,7 +214,7 @@ class _PintorTrazado extends CustomPainter {
     }
 
     // Vértices mientras se traza.
-    if (detallado) {
+    if (detallado && marcasDesvio.isEmpty) {
       final pincelVertice = Paint()..color = paleta.ruta;
       for (final p in trazado) {
         canvas.drawCircle(marco.aPantalla(p, size), 3.5, pincelVertice);
@@ -244,6 +248,12 @@ class _PintorTrazado extends CustomPainter {
           _esParada(trazado.last),
         );
       }
+    }
+
+    for (final p in marcasDesvio) {
+      final centro = marco.aPantalla(p, size);
+      canvas.drawCircle(centro, 8, Paint()..color = paleta.fondo);
+      canvas.drawCircle(centro, 6, Paint()..color = paleta.desvio);
     }
   }
 
@@ -322,6 +332,7 @@ class _PintorTrazado extends CustomPainter {
       anterior.trazado != trazado ||
       anterior.paradas != paradas ||
       anterior.desvio != desvio ||
+      anterior.marcasDesvio != marcasDesvio ||
       anterior.paleta.fondo != paleta.fondo ||
       anterior.marco != marco;
 }
@@ -362,6 +373,75 @@ class VistaTrazadoRuta extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Lienzo para dibujar un desvío sobre la ruta habitual, que queda de fondo.
+class EditorDesvioRuta extends StatelessWidget {
+  const EditorDesvioRuta({
+    super.key,
+    required this.ruta,
+    required this.puntos,
+    required this.desvio,
+    required this.alAgregarPunto,
+  });
+
+  final RutaBus ruta;
+
+  /// Puntos tocados por la persona.
+  final List<CoordenadaGeo> puntos;
+
+  /// Recorrido completo resultante (vacío mientras faltan puntos).
+  final List<CoordenadaGeo> desvio;
+  final ValueChanged<CoordenadaGeo> alAgregarPunto;
+
+  @override
+  Widget build(BuildContext context) {
+    // Ajustado solo a la ruta: si siguiera al desvío, el mapa saltaría con
+    // cada toque.
+    final marco = MarcoMapaRuta.ajustadoA(ruta.geometria);
+    return AspectRatio(
+      aspectRatio: 1,
+      child: LayoutBuilder(
+        builder: (context, restricciones) {
+          final tamano = restricciones.biggest;
+          return Semantics(
+            label:
+                'Mapa del desvío de ${ruta.nombre} con '
+                '${puntos.length == 1 ? '1 punto' : '${puntos.length} puntos'}. '
+                'Toca el mapa para agregar un punto.',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (detalle) => alAgregarPunto(
+                  marco.aCoordenada(detalle.localPosition, tamano),
+                ),
+                child: CustomPaint(
+                  size: tamano,
+                  painter: _PintorTrazado(
+                    marco: marco,
+                    trazado: ruta.geometria,
+                    paradas: [
+                      if (ruta.usaParadas)
+                        for (final p in ruta.paradas)
+                          CoordenadaGeo(
+                            latitud: p.latitud,
+                            longitud: p.longitud,
+                          ),
+                    ],
+                    desvio: desvio,
+                    paleta: _PaletaTrazado.de(context),
+                    detallado: true,
+                    marcasDesvio: puntos,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -23,6 +23,12 @@ typedef DatosRuta = ({
 /// configurar desvíos, y añade la edición de rutas (`PUT /flota/rutas/{id}`),
 /// que ese repositorio no ofrece.
 abstract class RepositorioRutasEmpresa {
+  /// Si publicar un desvío exige haber dibujado el recorrido alterno.
+  ///
+  /// El backend lo rechaza sin él. La flota de demostración inventa uno, y
+  /// `modulo_bus_gtfs_test.dart` (compartido) cuenta con ese atajo.
+  bool get exigeRecorridoAlterno;
+
   Future<List<RutaBus>> listar();
 
   Future<RutaBus> crear(DatosRuta datos);
@@ -33,6 +39,7 @@ abstract class RepositorioRutasEmpresa {
     RutaBus ruta, {
     required bool activo,
     String motivo = '',
+    List<CoordenadaGeo>? recorridoAlterno,
   });
 }
 
@@ -42,6 +49,9 @@ class RepositorioRutasEmpresaHttp implements RepositorioRutasEmpresa {
 
   final RepositorioFlotaBus flota;
   final ClienteApi clienteApi;
+
+  @override
+  bool get exigeRecorridoAlterno => true;
 
   @override
   Future<List<RutaBus>> listar() => flota.listarRutas();
@@ -85,11 +95,13 @@ class RepositorioRutasEmpresaHttp implements RepositorioRutasEmpresa {
     RutaBus ruta, {
     required bool activo,
     String motivo = '',
+    List<CoordenadaGeo>? recorridoAlterno,
   }) {
     return flota.configurarDesvio(
       rutaId: ruta.id,
       activo: activo,
       motivo: motivo,
+      geometriaAlterna: recorridoAlterno,
     );
   }
 }
@@ -101,6 +113,9 @@ class RepositorioRutasEmpresaSimulado implements RepositorioRutasEmpresa {
 
   final RepositorioFlotaBus flota;
   final Map<String, DatosRuta> _ediciones = {};
+
+  @override
+  bool get exigeRecorridoAlterno => false;
 
   @override
   Future<List<RutaBus>> listar() async {
@@ -133,11 +148,13 @@ class RepositorioRutasEmpresaSimulado implements RepositorioRutasEmpresa {
     RutaBus ruta, {
     required bool activo,
     String motivo = '',
+    List<CoordenadaGeo>? recorridoAlterno,
   }) async {
     final base = await flota.configurarDesvio(
       rutaId: ruta.id,
       activo: activo,
       motivo: motivo,
+      geometriaAlterna: recorridoAlterno,
     );
     return _combinar(base);
   }

@@ -7,6 +7,8 @@ import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../widgets/aviso_empresa.dart';
+import '../../dominio/geometria_ruta.dart';
+import '../widgets/hoja_desvio.dart';
 import '../widgets/movimiento_empresa.dart';
 import '../widgets/trazado_ruta.dart';
 
@@ -28,7 +30,10 @@ class SeccionRutas extends StatelessWidget {
   final bool procesando;
   final VoidCallback alCrear;
   final ValueChanged<RutaBus> alEditar;
-  final void Function(RutaBus ruta, String motivo) alActivarDesvio;
+
+  /// [puntos] es el tramo dibujado del desvío; vacío si no se dibujó.
+  final void Function(RutaBus ruta, String motivo, List<CoordenadaGeo> puntos)
+  alActivarDesvio;
   final ValueChanged<RutaBus> alRestaurar;
 
   @override
@@ -64,7 +69,8 @@ class SeccionRutas extends StatelessWidget {
                 .length,
             procesando: procesando,
             alEditar: () => alEditar(ruta),
-            alActivarDesvio: (motivo) => alActivarDesvio(ruta, motivo),
+            alActivarDesvio: (motivo, puntos) =>
+                alActivarDesvio(ruta, motivo, puntos),
             alRestaurar: () => alRestaurar(ruta),
           ),
           const SizedBox(height: 12),
@@ -89,7 +95,8 @@ class _FichaRuta extends StatefulWidget {
   final int conductoresAsignados;
   final bool procesando;
   final VoidCallback alEditar;
-  final ValueChanged<String> alActivarDesvio;
+  final void Function(String motivo, List<CoordenadaGeo> puntos)
+  alActivarDesvio;
   final VoidCallback alRestaurar;
 
   @override
@@ -110,6 +117,27 @@ class _FichaRutaState extends State<_FichaRuta> {
   String _motivo = _motivos.first;
   final _otroCtrl = TextEditingController();
   String? _errorMotivo;
+  List<CoordenadaGeo> _puntosDesvio = const [];
+
+  @override
+  void didUpdateWidget(_FichaRuta anterior) {
+    super.didUpdateWidget(anterior);
+    // Publicado o con la ruta cambiada, el dibujo pendiente ya no sirve.
+    final cambioRuta =
+        GeometriaRuta.longitudMetros(anterior.ruta.geometria) !=
+        GeometriaRuta.longitudMetros(widget.ruta.geometria);
+    if (widget.ruta.tieneDesvioActivo || cambioRuta) _puntosDesvio = const [];
+  }
+
+  Future<void> _dibujar() async {
+    final puntos = await HojaDesvio.mostrar(
+      context,
+      ruta: widget.ruta,
+      puntosIniciales: _puntosDesvio,
+      etiquetaConfirmar: 'Usar este recorrido',
+    );
+    if (puntos != null && mounted) setState(() => _puntosDesvio = puntos);
+  }
 
   @override
   void dispose() {
@@ -124,7 +152,7 @@ class _FichaRutaState extends State<_FichaRuta> {
       return;
     }
     setState(() => _errorMotivo = null);
-    widget.alActivarDesvio(motivo);
+    widget.alActivarDesvio(motivo, _puntosDesvio);
   }
 
   @override
@@ -278,7 +306,26 @@ class _FichaRutaState extends State<_FichaRuta> {
                   ),
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: widget.procesando ? null : _dibujar,
+                  icon: Icon(
+                    _puntosDesvio.isEmpty
+                        ? Icons.draw_outlined
+                        : Icons.check_circle_outline_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _puntosDesvio.isEmpty
+                        ? 'Dibujar recorrido alterno'
+                        : 'Recorrido alterno listo · '
+                              '${MedidasTrazado.longitudTexto(GeometriaRuta.empalmarDesvio(ruta.geometria, _puntosDesvio))}',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
               BotonAccionBusveeret(
                 etiqueta: 'Activar desvío temporal',
                 variante: VarianteBotonBusveeret.secundario,

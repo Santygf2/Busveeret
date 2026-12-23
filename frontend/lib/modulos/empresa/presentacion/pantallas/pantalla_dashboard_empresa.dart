@@ -15,11 +15,14 @@ import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../../datos/repositorio_conductores_empresa.dart';
 import '../../datos/repositorio_monitoreo_empresa.dart';
 import '../../datos/repositorio_rutas_empresa.dart';
+import '../../dominio/eventos_flota.dart';
+import '../../dominio/geometria_ruta.dart';
 import '../secciones/seccion_conductores.dart';
 import '../secciones/seccion_mapa_vivo.dart';
 import '../secciones/seccion_rutas.dart';
 import '../widgets/franja_contadores_flota.dart';
 import '../widgets/hoja_conductor.dart';
+import '../widgets/hoja_desvio.dart';
 import '../widgets/hoja_ruta.dart';
 import '../widgets/pestanas_panel_empresa.dart';
 
@@ -48,8 +51,11 @@ class _PantallaDashboardEmpresaState
   bool _procesando = false;
   String? _error;
 
-  // Mapa en vivo: el tablero se vuelve a pedir cada pocos segundos.
+  // Mapa en vivo: canal del backend y, de respaldo, consulta periódica.
   Timer? _pulsoEnVivo;
+  StreamSubscription<EventoFlota>? _eventos;
+  bool _canalAbierto = false;
+  DateTime? _ultimaConsulta;
   DateTime _ahora = DateTime.now();
   DateTime? _actualizadoEn;
   String? _errorEnVivo;
@@ -60,18 +66,75 @@ class _PantallaDashboardEmpresaState
     _cargarTodo();
     _pulsoEnVivo = Timer.periodic(
       RepositorioMonitoreoEmpresa.intervalo,
-      (_) => _refrescarEnVivo(),
+      (_) => _latido(),
     );
+    _eventos = ref
+        .read(proveedorRepositorioMonitoreoEmpresa)
+        .escucharEventos()
+        .listen(_alRecibirEvento);
   }
 
   @override
   void dispose() {
     _pulsoEnVivo?.cancel();
+    _eventos?.cancel();
     super.dispose();
+  }
+
+  void _latido() {
+    final ahora = DateTime.now();
+    final reciente =
+        _ultimaConsulta != null &&
+        ahora.difference(_ultimaConsulta!) <
+            RepositorioMonitoreoEmpresa.intervaloConCanal;
+    if (_canalAbierto && reciente && _errorEnVivo == null) {
+      // Con el canal abierto lo que se ve está al día: solo avanza el reloj.
+      setState(() => _actualizadoEn = _ahora = ahora);
+      return;
+    }
+    _refrescarEnVivo();
+  }
+
+  void _alRecibirEvento(EventoFlota evento) {
+    if (!mounted) return;
+    switch (evento) {
+      case CanalAbierto():
+        _canalAbierto = true;
+        // Lo que pasó mientras el canal estaba cerrado no se reenvía.
+        _refrescarEnVivo();
+      case CanalCerrado():
+        _canalAbierto = false;
+      case PosicionBus():
+        final tablero = _tablero;
+        if (tablero == null) return;
+        final actualizado = evento.aplicarA(tablero);
+        if (actualizado == null) {
+          _refrescarEnVivo();
+          return;
+        }
+        setState(() {
+          _tablero = actualizado;
+          _actualizadoEn = _ahora = DateTime.now();
+        });
+      case ViajeFinalizado():
+        _refrescarEnVivo();
+      case DesvioActualizado():
+        _refrescarRutas();
+    }
+  }
+
+  Future<void> _refrescarRutas() async {
+    try {
+      final rutas = await ref.read(proveedorRepositorioRutasEmpresa).listar();
+      if (mounted) setState(() => _rutas = rutas);
+    } on ExcepcionApi {
+      // Se conserva lo que ya estaba en pantalla.
+    }
   }
 
   Future<void> _refrescarEnVivo() async {
     if (_cargando || !mounted) return;
+    _ultimaConsulta = DateTime.now();
     try {
       final tablero = await ref
           .read(proveedorRepositorioMonitoreoEmpresa)
@@ -238,15 +301,31 @@ class _PantallaDashboardEmpresaState
     RutaBus ruta, {
     required bool activar,
     String motivo = '',
+    List<CoordenadaGeo> puntosDesvio = const [],
   }) async {
+    final repo = ref.read(proveedorRepositorioRutasEmpresa);
+    var puntos = puntosDesvio;
+    if (activar && puntos.isEmpty && repo.exigeRecorridoAlterno) {
+      final dibujados = await HojaDesvio.mostrar(
+        context,
+        ruta: ruta,
+        etiquetaConfirmar: 'Publicar desvío',
+      );
+      if (dibujados == null || !mounted) return;
+      puntos = dibujados;
+    }
+    final recorrido = GeometriaRuta.empalmarDesvio(ruta.geometria, puntos);
     setState(() {
       _procesando = true;
       _error = null;
     });
     try {
-      await ref
-          .read(proveedorRepositorioRutasEmpresa)
-          .configurarDesvio(ruta, activo: activar, motivo: motivo);
+      await repo.configurarDesvio(
+        ruta,
+        activo: activar,
+        motivo: motivo,
+        recorridoAlterno: activar && recorrido.isNotEmpty ? recorrido : null,
+      );
       await _cargarTodo();
       if (!mounted) return;
       _avisar(
@@ -364,11 +443,13 @@ class _PantallaDashboardEmpresaState
                         procesando: _procesando,
                         alCrear: _abrirHojaRuta,
                         alEditar: _abrirHojaRuta,
-                        alActivarDesvio: (ruta, motivo) => _configurarDesvio(
-                          ruta,
-                          activar: true,
-                          motivo: motivo,
-                        ),
+                        alActivarDesvio: (ruta, motivo, puntos) =>
+                            _configurarDesvio(
+                              ruta,
+                              activar: true,
+                              motivo: motivo,
+                              puntosDesvio: puntos,
+                            ),
                         alRestaurar: (ruta) =>
                             _configurarDesvio(ruta, activar: false),
                       ),
