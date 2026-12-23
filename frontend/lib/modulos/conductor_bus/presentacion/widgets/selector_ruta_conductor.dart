@@ -11,6 +11,7 @@ class SelectorRutaConductor extends StatelessWidget {
     super.key,
     required this.rutas,
     required this.rutaSeleccionadaId,
+    this.sinRutaAsignada = false,
     required this.validacion,
     required this.procesando,
     required this.alSeleccionarRuta,
@@ -19,6 +20,9 @@ class SelectorRutaConductor extends StatelessWidget {
 
   final List<RutaBus> rutas;
   final String? rutaSeleccionadaId;
+
+  /// `true` si el conductor no tiene rutas fijas y se listan todas las de su empresa.
+  final bool sinRutaAsignada;
   final ResultadoValidacionTurno? validacion;
   final bool procesando;
   final ValueChanged<String> alSeleccionarRuta;
@@ -33,7 +37,15 @@ class SelectorRutaConductor extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Selecciona tu ruta asignada', style: tema.textTheme.titleMedium),
+        if (sinRutaAsignada) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Tu empresa aún no te asigna una ruta fija. Elige una de sus rutas activas.',
+            style: tema.textTheme.bodyMedium,
+          ),
+        ],
         const SizedBox(height: 10),
+        if (rutas.isEmpty) const _SinRutasDisponibles(),
         for (final opcion in rutas)
           _OpcionRuta(
             ruta: opcion,
@@ -134,6 +146,35 @@ class TarjetaValidacionTurno extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(validacion.mensaje, style: tema.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+}
+
+class _SinRutasDisponibles extends StatelessWidget {
+  const _SinRutasDisponibles();
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: ColoresBusveeret.superficieCabina,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: ColoresBusveeret.bordeCabina),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('No hay rutas para iniciar', style: tema.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            'Tu empresa todavía no tiene rutas activas. Pídele al administrador que cree o active una.',
+            style: tema.textTheme.bodyMedium,
+          ),
         ],
       ),
     );

@@ -2,11 +2,13 @@ import 'package:busveeret_app/app/rutas/rutas_app.dart';
 import 'package:busveeret_app/app/tema/tema_busveeret.dart';
 import 'package:busveeret_app/modulos/autenticacion/datos/repositorio_autenticacion.dart';
 import 'package:busveeret_app/modulos/autenticacion/estado/controlador_sesion.dart';
+import 'package:busveeret_app/modulos/autenticacion/modelos/modelos_autenticacion.dart';
 import 'package:busveeret_app/modulos/conductor_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
 import 'package:busveeret_app/modulos/conductor_bus/estado/controlador_cabina_conductor.dart';
 import 'package:busveeret_app/modulos/conductor_bus/presentacion/widgets/indicador_fin_turno.dart';
 import 'package:busveeret_app/modulos/conductor_bus/rutas_conductor_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/datos/repositorio_flota_bus.dart';
+import 'package:busveeret_app/modulos/flota_bus/modelos/modelos_flota_bus.dart';
 import 'package:busveeret_app/modulos/reportes_ia/datos/repositorio_reportes_ia.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -569,4 +571,122 @@ void main() {
       },
     );
   });
+
+  group('Rutas asignadas al conductor', () {
+    Future<void> montar(
+      WidgetTester tester, {
+      required RepositorioFlotaBusSimulado repositorio,
+      SesionActiva? sesion,
+      DateTime? ahora,
+    }) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final momento = ahora ?? DateTime(2026, 12, 17, 10, 0);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ...crearOverridesSimulados(repositorioFlota: repositorio),
+            if (sesion != null)
+              proveedorSesion.overrideWith(() => _SesionFija(sesion)),
+          ],
+          child: MaterialApp(
+            theme: TemaBusveeret.cabinaOscura,
+            home: PantallaConductorBus(relojActual: () => momento),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('solo ofrece las rutas asignadas al conductor en sesión', (
+      tester,
+    ) async {
+      await montar(
+        tester,
+        repositorio: RepositorioFlotaBusSimulado(
+          retardoSimulado: Duration.zero,
+        ),
+        sesion: _sesionConductor(conductorId: 'cb-001'),
+      );
+
+      expect(find.text('Ruta E21 - Norte Sur'), findsOneWidget);
+      expect(find.text('Ruta P10 - Centro Sur'), findsNothing);
+      expect(
+        find.textContaining('aún no te asigna una ruta fija'),
+        findsNothing,
+      );
+    });
+
+    testWidgets(
+      'sin ruta fija muestra todas las rutas de la empresa y lo explica',
+      (tester) async {
+        await montar(
+          tester,
+          repositorio: RepositorioFlotaBusSimulado(
+            retardoSimulado: Duration.zero,
+          ),
+          sesion: _sesionConductor(conductorId: 'cb-sin-ruta'),
+        );
+
+        expect(find.text('Ruta E21 - Norte Sur'), findsOneWidget);
+        expect(find.text('Ruta P10 - Centro Sur'), findsOneWidget);
+        expect(
+          find.text(
+            'Tu empresa aún no te asigna una ruta fija. Elige una de sus rutas activas.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('si la empresa no tiene rutas lo dice y no deja iniciar', (
+      tester,
+    ) async {
+      await montar(tester, repositorio: _RepositorioSinRutas());
+
+      expect(find.text('No hay rutas para iniciar'), findsOneWidget);
+      await tester.ensureVisible(find.text('Iniciar ruta'));
+      await tester.tap(find.text('Iniciar ruta'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ruta en curso'), findsNothing);
+    });
+  });
+}
+
+/// Sesión de Conductor de Bus fija para pruebas.
+SesionActiva _sesionConductor({required String conductorId}) {
+  return SesionActiva(
+    rolActivo: RolUsuario.conductorBus,
+    tokens: const ParTokens(
+      tokenAcceso: 'token-prueba',
+      tokenRefresco: 'refresco-prueba',
+      expiraEnSegundos: 3600,
+    ),
+    conductorBus: ConductorBusAutenticado(
+      conductorId: conductorId,
+      nombre: 'Conductor de prueba',
+      cedula: '1020304050',
+      empresaId: 'emp-001',
+      codigoEmpresa: 'BUS-A1B2C3',
+    ),
+  );
+}
+
+/// Controlador de sesión que arranca con una sesión ya iniciada.
+class _SesionFija extends ControladorSesion {
+  _SesionFija(this._sesion);
+
+  final SesionActiva _sesion;
+
+  @override
+  SesionActiva? build() => _sesion;
+}
+
+/// Repositorio de flota sin rutas activas.
+class _RepositorioSinRutas extends RepositorioFlotaBusSimulado {
+  _RepositorioSinRutas() : super(retardoSimulado: Duration.zero);
+
+  @override
+  Future<List<RutaBus>> listarRutas() async => const [];
 }

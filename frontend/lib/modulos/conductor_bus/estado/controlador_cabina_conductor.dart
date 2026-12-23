@@ -20,6 +20,7 @@ class EstadoCabinaConductor {
   const EstadoCabinaConductor({
     this.rutas = const [],
     this.turnos = const [],
+    this.conductorId,
     this.rutaSeleccionadaId,
     this.viajeActivo,
     this.ultimaAnomaliaReportada,
@@ -32,6 +33,9 @@ class EstadoCabinaConductor {
 
   final List<RutaBus> rutas;
   final List<TurnoHorario> turnos;
+
+  /// Id del conductor en sesión; `null` si se abrió la cabina sin sesión.
+  final String? conductorId;
   final String? rutaSeleccionadaId;
   final ViajeBusActivo? viajeActivo;
   final ReporteIncidente? ultimaAnomaliaReportada;
@@ -45,6 +49,19 @@ class EstadoCabinaConductor {
 
   /// `true` mientras el conductor tiene una ruta en curso.
   bool get enRuta => viajeActivo != null;
+
+  /// Rutas que la empresa le asignó a este conductor.
+  List<RutaBus> get rutasAsignadas {
+    final id = conductorId;
+    if (id == null) return rutas;
+    return rutas.where((r) => r.conductoresAsignados.contains(id)).toList();
+  }
+
+  /// `true` si el conductor no tiene rutas fijas y se le muestran todas las de su empresa.
+  bool get sinRutaAsignada => conductorId != null && rutasAsignadas.isEmpty;
+
+  /// Rutas que se ofrecen en el selector: las asignadas o, si no tiene, todas las de su empresa.
+  List<RutaBus> get rutasParaElegir => sinRutaAsignada ? rutas : rutasAsignadas;
 
   /// Ruta elegida en el selector (o la del viaje en curso).
   RutaBus? get rutaSeleccionada {
@@ -67,6 +84,7 @@ class EstadoCabinaConductor {
   EstadoCabinaConductor copiarCon({
     List<RutaBus>? rutas,
     List<TurnoHorario>? turnos,
+    Object? conductorId = _sinCambio,
     Object? rutaSeleccionadaId = _sinCambio,
     Object? viajeActivo = _sinCambio,
     Object? ultimaAnomaliaReportada = _sinCambio,
@@ -79,6 +97,9 @@ class EstadoCabinaConductor {
     return EstadoCabinaConductor(
       rutas: rutas ?? this.rutas,
       turnos: turnos ?? this.turnos,
+      conductorId: identical(conductorId, _sinCambio)
+          ? this.conductorId
+          : conductorId as String?,
       rutaSeleccionadaId: identical(rutaSeleccionadaId, _sinCambio)
           ? this.rutaSeleccionadaId
           : rutaSeleccionadaId as String?,
@@ -129,7 +150,8 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
     try {
       // Sin sesión no se inventa una cédula: se envía vacía y el repositorio
       // resuelve el conductor autenticado (la ruta de la cabina ya exige sesión).
-      final cedula = ref.read(proveedorSesion)?.conductorBus?.cedula ?? '';
+      final conductor = ref.read(proveedorSesion)?.conductorBus;
+      final cedula = conductor?.cedula ?? '';
       final rutas = await _repositorioFlota.listarRutas();
       final turnos = await _repositorioFlota.obtenerTurnosConductorActual(
         cedula,
@@ -139,9 +161,14 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
       state = state.copiarCon(
         rutas: rutas,
         turnos: turnos,
+        conductorId: conductor?.conductorId,
         viajeActivo: viaje,
+      );
+      // Se preselecciona la ruta en curso o la primera que el conductor puede elegir.
+      final opciones = state.rutasParaElegir;
+      state = state.copiarCon(
         rutaSeleccionadaId:
-            viaje?.rutaId ?? (rutas.isNotEmpty ? rutas.first.id : null),
+            viaje?.rutaId ?? (opciones.isNotEmpty ? opciones.first.id : null),
       );
     } on ExcepcionApi catch (e) {
       if (!ref.mounted) return;

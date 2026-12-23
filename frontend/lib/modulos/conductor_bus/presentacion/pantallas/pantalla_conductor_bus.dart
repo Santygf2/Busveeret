@@ -157,7 +157,8 @@ class PantallaConductorBus extends ConsumerWidget {
         estado.rutaSeleccionada != null && (validacion?.permitido ?? false);
 
     return SelectorRutaConductor(
-      rutas: estado.rutas,
+      rutas: estado.rutasParaElegir,
+      sinRutaAsignada: estado.sinRutaAsignada,
       rutaSeleccionadaId: estado.rutaSeleccionadaId,
       validacion: validacion,
       procesando: estado.procesando,
