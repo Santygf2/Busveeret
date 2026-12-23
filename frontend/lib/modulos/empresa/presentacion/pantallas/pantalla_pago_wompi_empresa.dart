@@ -45,15 +45,26 @@ class _PantallaPagoWompiEmpresaState
   bool _procesandoPago = false;
   String? _error;
   Timer? _verificacion;
+  late final AppLifecycleListener _cicloVida;
 
   @override
   void initState() {
     super.initState();
     _cargarEstadoEmpresa();
+    // Al volver de Wompi se verifica enseguida, sin esperar el temporizador.
+    _cicloVida = AppLifecycleListener(
+      onHide: () => _verificacion?.cancel(),
+      onShow: () {
+        if (_checkoutActivo == null) return;
+        _cargarEstadoEmpresa(automatica: true);
+        _vigilarPago();
+      },
+    );
   }
 
   @override
   void dispose() {
+    _cicloVida.dispose();
     _verificacion?.cancel();
     super.dispose();
   }

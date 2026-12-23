@@ -129,10 +129,17 @@ class _PantallaRegistroEmpresaState
     super.dispose();
   }
 
+  /// Botón en pantalla y botón atrás del teléfono: retroceden un paso sin
+  /// perder lo escrito, en vez de cerrar la app.
   void _manejarVolver() {
+    if (_cargando) return;
     HapticFeedback.selectionClick();
     if (_modoIniciarSesion) {
       _alternarModoAcceso();
+      return;
+    }
+    if (_paso > 0) {
+      _irAPaso(_paso - 1);
       return;
     }
     if (context.canPop()) {
@@ -344,6 +351,7 @@ class _PantallaRegistroEmpresaState
         return [
           _CampoEscenaEmpresa(
             etiqueta: 'Razón social',
+            autocompletar: const [AutofillHints.organizationName],
             maximoCaracteres: 160,
             controlador: _razonSocialCtrl,
             sugerencia: 'Transportes del Valle S.A.S.',
@@ -370,6 +378,7 @@ class _PantallaRegistroEmpresaState
         return [
           _CampoEscenaEmpresa(
             etiqueta: 'Correo corporativo',
+            autocompletar: const [AutofillHints.email],
             maximoCaracteres: 254,
             controlador: _correoCtrl,
             sugerencia: 'admin@tuempresa.co',
@@ -380,6 +389,7 @@ class _PantallaRegistroEmpresaState
           const SizedBox(height: 12),
           _CampoEscenaEmpresa(
             etiqueta: 'Teléfono de contacto',
+            autocompletar: const [AutofillHints.telephoneNumber],
             maximoCaracteres: 25,
             controlador: _telefonoCtrl,
             sugerencia: '+573001112233',
@@ -391,6 +401,7 @@ class _PantallaRegistroEmpresaState
           const SizedBox(height: 12),
           _CampoEscenaEmpresa(
             etiqueta: 'Dirección de la sede principal',
+            autocompletar: const [AutofillHints.fullStreetAddress],
             maximoCaracteres: 200,
             controlador: _direccionCtrl,
             sugerencia: 'Calle 10 # 20-30, Cali',
@@ -408,6 +419,7 @@ class _PantallaRegistroEmpresaState
         return [
           _CampoEscenaEmpresa(
             etiqueta: 'Contraseña administrativa',
+            autocompletar: const [AutofillHints.newPassword],
             controlador: _contrasenaCtrl,
             sugerencia: 'Mínimo 8 caracteres',
             ocultarTexto: _ocultarContrasena,
@@ -418,6 +430,7 @@ class _PantallaRegistroEmpresaState
           const SizedBox(height: 12),
           _CampoEscenaEmpresa(
             etiqueta: 'Confirmar contraseña',
+            autocompletar: const [AutofillHints.newPassword],
             controlador: _confirmarCtrl,
             sugerencia: 'Repite la contraseña',
             ocultarTexto: _ocultarContrasena,
@@ -443,6 +456,16 @@ class _PantallaRegistroEmpresaState
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
 
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (salio, _) {
+        if (!salio) _manejarVolver();
+      },
+      child: _escena(tema),
+    );
+  }
+
+  Widget _escena(ThemeData tema) {
     return Scaffold(
       backgroundColor: _EscenaEmpresa.fondo,
       body: Stack(
@@ -586,7 +609,7 @@ class _PantallaRegistroEmpresaState
           child: _modoIniciarSesion
               ? KeyedSubtree(
                   key: const ValueKey('login-empresa'),
-                  child: _formularioLogin(),
+                  child: AutofillGroup(child: _formularioLogin()),
                 )
               : KeyedSubtree(
                   key: const ValueKey('registro-empresa'),
@@ -713,6 +736,7 @@ class _PantallaRegistroEmpresaState
           ],
           _CampoEscenaEmpresa(
             etiqueta: 'Correo corporativo',
+            autocompletar: const [AutofillHints.username, AutofillHints.email],
             maximoCaracteres: 254,
             sugerencia: 'admin@tuempresa.co',
             controlador: _correoCtrl,
@@ -723,6 +747,7 @@ class _PantallaRegistroEmpresaState
           const SizedBox(height: 12),
           _CampoEscenaEmpresa(
             etiqueta: 'Contraseña',
+            autocompletar: const [AutofillHints.password],
             sugerencia: 'Tu contraseña empresarial',
             controlador: _contrasenaCtrl,
             ocultarTexto: _ocultarContrasena,
@@ -733,6 +758,7 @@ class _PantallaRegistroEmpresaState
           const SizedBox(height: 12),
           _CampoEscenaEmpresa(
             etiqueta: 'Código OTP corporativo',
+            autocompletar: const [AutofillHints.oneTimeCode],
             sugerencia: '123456',
             controlador: _otpLoginCtrl,
             tipoTeclado: TextInputType.number,
@@ -916,10 +942,12 @@ class _CampoEscenaEmpresa extends StatelessWidget {
     this.validador,
     this.alEnviar,
     this.sufijo,
+    this.autocompletar,
   });
 
   final String etiqueta;
   final String sugerencia;
+  final Iterable<String>? autocompletar;
   final TextEditingController controlador;
   final bool habilitado;
   final TextInputType tipoTeclado;
@@ -945,6 +973,7 @@ class _CampoEscenaEmpresa extends StatelessWidget {
     return TextFormField(
       controller: controlador,
       enabled: habilitado,
+      autofillHints: autocompletar,
       keyboardType: tipoTeclado,
       textInputAction: accionTeclado,
       obscureText: ocultarTexto,

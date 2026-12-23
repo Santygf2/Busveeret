@@ -11,6 +11,7 @@ import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
+import '../../../autenticacion/modelos/modelos_autenticacion.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../../datos/repositorio_conductores_empresa.dart';
 import '../../datos/repositorio_empresas.dart';
@@ -58,6 +59,7 @@ class _PantallaDashboardEmpresaState
   bool _canalAbierto = false;
   DateTime? _ultimaConsulta;
   bool _sesionVencida = false;
+  late final AppLifecycleListener _cicloVida;
   DateTime _ahora = DateTime.now();
   DateTime? _actualizadoEn;
   String? _errorEnVivo;
@@ -67,6 +69,18 @@ class _PantallaDashboardEmpresaState
     super.initState();
     _cargarTodo();
     _cargarEmpresa();
+    _conectarEnVivo();
+    _cicloVida = AppLifecycleListener(
+      onHide: _desconectarEnVivo,
+      onShow: () {
+        _conectarEnVivo();
+        _refrescarEnVivo();
+      },
+    );
+  }
+
+  void _conectarEnVivo() {
+    _desconectarEnVivo();
     _pulsoEnVivo = Timer.periodic(
       RepositorioMonitoreoEmpresa.intervalo,
       (_) => _latido(),
@@ -77,10 +91,17 @@ class _PantallaDashboardEmpresaState
         .listen(_alRecibirEvento);
   }
 
-  @override
-  void dispose() {
+  /// Con la app en segundo plano no se gastan datos ni batería.
+  void _desconectarEnVivo() {
     _pulsoEnVivo?.cancel();
     _eventos?.cancel();
+    _canalAbierto = false;
+  }
+
+  @override
+  void dispose() {
+    _cicloVida.dispose();
+    _desconectarEnVivo();
     super.dispose();
   }
 
@@ -372,6 +393,17 @@ class _PantallaDashboardEmpresaState
     final sesion = ref.watch(proveedorSesion);
     final empresa = sesion?.empresa;
 
+    return PopScope(
+      // El botón atrás vuelve primero al mapa, como en las apps de Android.
+      canPop: _seccion == _SeccionEmpresa.mapaVivo,
+      onPopInvokedWithResult: (salio, _) {
+        if (!salio) setState(() => _seccion = _SeccionEmpresa.mapaVivo);
+      },
+      child: _panel(tema, empresa),
+    );
+  }
+
+  Widget _panel(ThemeData tema, EmpresaResumen? empresa) {
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -487,7 +519,7 @@ class _PantallaDashboardEmpresaState
                     icono: Icons.logout_rounded,
                     alPresionar: () async {
                       await ref.read(proveedorSesion.notifier).cerrarSesion();
-                      if (context.mounted) {
+                      if (mounted) {
                         context.go(RutasApp.acceso);
                       }
                     },
