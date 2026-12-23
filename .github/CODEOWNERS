@@ -1,0 +1,53 @@
+# CODEOWNERS — Busveeret (Equipo de 4 Integrantes)
+# GitHub aplica la última regla que coincida con la ruta del archivo.
+
+# =============================================================================
+# 1. Zonas compartidas (cualquier PR requiere revisión del equipo)
+# =============================================================================
+/backend/compartido/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/backend/migraciones/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/backend/docker-compose.yml @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/backend/servicios/autenticacion_core/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/frontend/lib/nucleo/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/frontend/lib/app/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/frontend/lib/modulos/autenticacion/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/frontend/lib/modulos/flota_bus/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/frontend/lib/modulos/particulares/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/frontend/lib/modulos/reportes_ia/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/frontend/lib/modulos/superadmin/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/openspec/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+
+# =============================================================================
+# 2. Propiedad por módulo (reglas específicas prevalecen sobre las anteriores)
+# =============================================================================
+
+# Empresa de buses — Alejandro Moreno (@jmorenoyepes-ai)
+/frontend/lib/modulos/empresa/ @jmorenoyepes-ai
+/frontend/test/modulos/empresa/ @jmorenoyepes-ai
+/backend/servicios/autenticacion_core/aplicacion/casos_uso_empresas.py @jmorenoyepes-ai
+/backend/servicios/autenticacion_core/infraestructura/routers/empresas.py @jmorenoyepes-ai
+/backend/servicios/flota_bus_gtfs/aplicacion/casos_uso_flota.py @jmorenoyepes-ai
+/backend/servicios/flota_bus_gtfs/infraestructura/routers/flota_empresa.py @jmorenoyepes-ai
+
+# Conductor de bus — Marlon Palacios (@marlon777-design)
+/frontend/lib/modulos/conductor_bus/ @marlon777-design
+/frontend/test/modulos/conductor_bus/ @marlon777-design
+/backend/servicios/flota_bus_gtfs/aplicacion/casos_uso_conductor.py @marlon777-design
+/backend/servicios/flota_bus_gtfs/infraestructura/routers/conductor_bus.py @marlon777-design
+
+# Conductor particular — Santiago Grajales (@Santygf2)
+/frontend/lib/modulos/conductor_particular/ @Santygf2
+/frontend/test/modulos/conductor_particular/ @Santygf2
+/backend/servicios/viajes_particulares/aplicacion/rutas_particulares.py @Santygf2
+/backend/servicios/viajes_particulares/infraestructura/rutas_particulares.py @Santygf2
+
+# Pasajero — Keren Becerra (@kerenacademico)
+/frontend/lib/modulos/pasajero/ @kerenacademico
+/frontend/test/modulos/pasajero/ @kerenacademico
+/backend/servicios/flota_bus_gtfs/aplicacion/casos_uso_pasajero.py @kerenacademico
+/backend/servicios/flota_bus_gtfs/infraestructura/routers/pasajero_buses.py @kerenacademico
+/backend/servicios/viajes_particulares/aplicacion/mascotas.py @kerenacademico
+/backend/servicios/viajes_particulares/aplicacion/reservas_particulares.py @kerenacademico
+/backend/servicios/viajes_particulares/infraestructura/rutas_mascotas.py @kerenacademico
+/backend/servicios/viajes_particulares/infraestructura/rutas_reservas.py @kerenacademico
+/backend/servicios/reportes_chat_ia/ @kerenacademico

@@ -6,12 +6,12 @@
 
 Cada integrante trabaja **exclusivamente** dentro de su carpeta en `frontend/lib/modulos/<modulo>/` y sus pruebas en `frontend/test/modulos/<modulo>/`:
 
-| Módulo | Carpeta propia (`lib/modulos/`) | Archivo propio de rutas | Pantallas / piezas incluidas | Pruebas propias (`test/modulos/`) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Empresa** | `lib/modulos/empresa/` | `rutas_empresa.dart` | Registro empresa, pago Wompi (`modelos_wompi.dart`, `repositorio_empresas.dart`) y dashboard de flota | `test/modulos/empresa/` |
-| **Conductor Bus** | `lib/modulos/conductor_bus/` | `rutas_conductor_bus.dart` | Acceso cabina (`pantalla_acceso_conductor_bus.dart`) y vista activa en ruta (`pantalla_conductor_bus.dart`) | `test/modulos/conductor_bus/` |
-| **Conductor Particular** | `lib/modulos/conductor_particular/` | `rutas_conductor_particular.dart` | Carga de certificados (`pantalla_certificados_particular.dart`, `selector_archivo_certificado.dart`) y gestión de viajes (`pantalla_conductor_particular.dart`) | `test/modulos/conductor_particular/` |
-| **Pasajero** | `lib/modulos/pasajero/` | `rutas_pasajero.dart` | Registro pasajero, cascarón de 5 pestañas, buses en vivo + motor de voz, viajes particulares, registro de mascotas, alertas Waze y Chat IA | `test/modulos/pasajero/` |
+| Módulo | Responsable | Carpeta propia (`lib/modulos/`) | Archivo propio de rutas | Pantallas / piezas incluidas | Pruebas propias (`test/modulos/`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Empresa** | **Alejandro Moreno** | `lib/modulos/empresa/` | `rutas_empresa.dart` | Registro empresa, pago Wompi (`modelos_wompi.dart`, `repositorio_empresas.dart`) y dashboard de flota | `test/modulos/empresa/` |
+| **Conductor Bus** | **Marlon Palacios** | `lib/modulos/conductor_bus/` | `rutas_conductor_bus.dart` | Acceso cabina (`pantalla_acceso_conductor_bus.dart`) y vista activa en ruta (`pantalla_conductor_bus.dart`) | `test/modulos/conductor_bus/` |
+| **Conductor Particular** | **Santiago Grajales** | `lib/modulos/conductor_particular/` | `rutas_conductor_particular.dart` | Carga de certificados (`pantalla_certificados_particular.dart`, `selector_archivo_certificado.dart`) y gestión de viajes (`pantalla_conductor_particular.dart`) | `test/modulos/conductor_particular/` |
+| **Pasajero** | **Keren Becerra** | `lib/modulos/pasajero/` | `rutas_pasajero.dart` | Registro pasajero, cascarón de 5 pestañas, buses en vivo + motor de voz, viajes particulares, registro de mascotas, alertas Waze y Chat IA | `test/modulos/pasajero/` |
 
 ### Regla anti-conflictos para rutas y pantallas nuevas
 - Agrega tus nuevas pantallas, widgets y controladores **dentro de tu carpeta de módulo** (`lib/modulos/<tu_modulo>/`).

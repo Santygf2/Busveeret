@@ -13,12 +13,12 @@ Este repositorio utiliza **Spec-Driven Development (OpenSpec)** y está organiza
 
 Cada integrante (y su agente en **Antigravity**, **Codex** o **Claude Code**) debe editar **únicamente las carpetas/archivos de su módulo asignado**. Las zonas compartidas no deben modificarse sin acuerdo previo del equipo.
 
-| Módulo / Rol | Carpeta exclusiva en Frontend (`frontend/`) | Pruebas Frontend (`frontend/test/`) | Archivos de su rol en Backend (`backend/servicios/`) | Rama recomendada |
-| :--- | :--- | :--- | :--- | :--- |
-| **Empresa** | `lib/modulos/empresa/` *(incluye `rutas_empresa.dart`, registro, pago Wompi y dashboard de flota)* | `test/modulos/empresa/` | `autenticacion_core/` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs/` (`casos_uso_flota.py`, `routers/flota_empresa.py`) | `feat/empresa-*` |
-| **Conductor Bus** | `lib/modulos/conductor_bus/` *(incluye `rutas_conductor_bus.dart`, acceso con cédula+código y cabina en vivo)* | `test/modulos/conductor_bus/` | `flota_bus_gtfs/` (`casos_uso_conductor.py`, `routers/conductor_bus.py`) | `feat/conductor-bus-*` |
-| **Conductor Particular** | `lib/modulos/conductor_particular/` *(incluye `rutas_conductor_particular.dart`, certificados y gestión de rutas)* | `test/modulos/conductor_particular/` | `viajes_particulares/` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`) | `feat/conductor-particular-*` |
-| **Pasajero** | `lib/modulos/pasajero/` *(incluye `rutas_pasajero.dart`, registro, cascarón 5 tabs, buses, particulares, mascotas, alertas Waze y Chat IA)* | `test/modulos/pasajero/` | `flota_bus_gtfs/` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares/` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia/` | `feat/pasajero-*` |
+| Módulo / Rol | Responsable | Carpeta exclusiva en Frontend (`frontend/`) | Pruebas Frontend (`frontend/test/`) | Archivos de su rol en Backend (`backend/servicios/`) | Rama recomendada |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Empresa** | **Alejandro Moreno** | `lib/modulos/empresa/` *(incluye `rutas_empresa.dart`, registro, pago Wompi y dashboard de flota)* | `test/modulos/empresa/` | `autenticacion_core/` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs/` (`casos_uso_flota.py`, `routers/flota_empresa.py`) | `feat/empresa-*` |
+| **Conductor Bus** | **Marlon Palacios** | `lib/modulos/conductor_bus/` *(incluye `rutas_conductor_bus.dart`, acceso con cédula+código y cabina en vivo)* | `test/modulos/conductor_bus/` | `flota_bus_gtfs/` (`casos_uso_conductor.py`, `routers/conductor_bus.py`) | `feat/conductor-bus-*` |
+| **Conductor Particular** | **Santiago Grajales** | `lib/modulos/conductor_particular/` *(incluye `rutas_conductor_particular.dart`, certificados y gestión de rutas)* | `test/modulos/conductor_particular/` | `viajes_particulares/` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`) | `feat/conductor-particular-*` |
+| **Pasajero** | **Keren Becerra** | `lib/modulos/pasajero/` *(incluye `rutas_pasajero.dart`, registro, cascarón 5 tabs, buses, particulares, mascotas, alertas Waze y Chat IA)* | `test/modulos/pasajero/` | `flota_bus_gtfs/` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares/` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia/` | `feat/pasajero-*` |
 
 ### Carpetas compartidas (NO modificar sin coordinar en el equipo)
 
@@ -26,7 +26,7 @@ Cada integrante (y su agente en **Antigravity**, **Codex** o **Claude Code**) de
 | :--- | :--- | :--- |
 | `frontend/lib/nucleo/` y `frontend/lib/app/` | Tema, red, validadores, widgets base y `enrutador_app.dart` (solo ensambla las 4 rutas modulares). | Leer/importar libremente; editar solo con acuerdo previo. |
 | `frontend/lib/modulos/autenticacion/`, `flota_bus/`, `particulares/`, `reportes_ia/`, `superadmin/` | Repositorios, modelos compartidos, mapa OSM, bienvenida, acceso general y SuperAdmin. | Infraestructura transversal compartida entre los 4 roles. Coordinar antes de cambiar contratos. |
-| `backend/compartido/`, `backend/migraciones/`, `backend/docker-compose.yml` | Persistencia PostgreSQL/PostGIS, JWT, Redis, esquema SQL y puertos `8001–8004`. | No romper contratos ni puertos. Los 4 microservicios se mantienen por contexto acotado (`autenticacion_core`, `flota_bus_gtfs`, `viajes_particulares`, `reportes_chat_ia`). |
+| `backend/compartido/`, `backend/migraciones/`, `backend/docker-compose.yml`, `auth` base y `superadmin` | Persistencia PostgreSQL/PostGIS, JWT, OTP, OAuth, Redis, `autenticacion_core` (auth base y superadmin), esquema SQL y puertos `8001–8004`. | **Zona compartida:** no romper contratos ni puertos; solo modificar mediante PR coordinado con el equipo. Los 4 microservicios se mantienen por contexto acotado (`autenticacion_core`, `flota_bus_gtfs`, `viajes_particulares`, `reportes_chat_ia`). |
 | `openspec/` | Fuente única de verdad (especificaciones, diseños y tareas). | Leer siempre antes de programar; solo editar si se acuerda un cambio de especificación. |
 | `aplicaciones/` | Proyectos base (`BusVeeret` Android y `BusVeeret-iOS`) para ingeniería inversa (en `.gitignore`). | **Solo lectura. Nunca modificar.** |
 

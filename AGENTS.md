@@ -15,12 +15,12 @@ Este archivo define las reglas operativas que **todos los agentes IA (Antigravit
 
 El equipo está dividido en **4 integrantes**, cada uno dueño de **un solo módulo** para evitar conflictos de `git merge`. **PROHIBIDO modificar archivos fuera del módulo asignado a la tarea actual** salvo coordinación explícita del usuario.
 
-| Módulo asignado | Carpeta exclusiva en Frontend (`frontend/`) | Pruebas Frontend | Archivos de su rol en Backend (`backend/servicios/`) |
-| :--- | :--- | :--- | :--- |
-| **Empresa** | `frontend/lib/modulos/empresa/` *(incluye `rutas_empresa.dart`)* | `frontend/test/modulos/empresa/` | `autenticacion_core` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs` (`casos_uso_flota.py`, `routers/flota_empresa.py`) |
-| **Conductor Bus** | `frontend/lib/modulos/conductor_bus/` *(incluye `rutas_conductor_bus.dart`)* | `frontend/test/modulos/conductor_bus/` | `flota_bus_gtfs` (`casos_uso_conductor.py`, `routers/conductor_bus.py`) |
-| **Conductor Particular** | `frontend/lib/modulos/conductor_particular/` *(incluye `rutas_conductor_particular.dart`)* | `frontend/test/modulos/conductor_particular/` | `viajes_particulares` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`) |
-| **Pasajero** | `frontend/lib/modulos/pasajero/` *(incluye `rutas_pasajero.dart`)* | `frontend/test/modulos/pasajero/` | `flota_bus_gtfs` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia` |
+| Módulo asignado | Responsable | Carpeta exclusiva en Frontend (`frontend/`) | Pruebas Frontend | Archivos de su rol en Backend (`backend/servicios/`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Empresa** | **Alejandro Moreno** | `frontend/lib/modulos/empresa/` *(incluye `rutas_empresa.dart`)* | `frontend/test/modulos/empresa/` | `autenticacion_core` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs` (`casos_uso_flota.py`, `routers/flota_empresa.py`) |
+| **Conductor Bus** | **Marlon Palacios** | `frontend/lib/modulos/conductor_bus/` *(incluye `rutas_conductor_bus.dart`)* | `frontend/test/modulos/conductor_bus/` | `flota_bus_gtfs` (`casos_uso_conductor.py`, `routers/conductor_bus.py`) |
+| **Conductor Particular** | **Santiago Grajales** | `frontend/lib/modulos/conductor_particular/` *(incluye `rutas_conductor_particular.dart`)* | `frontend/test/modulos/conductor_particular/` | `viajes_particulares` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`) |
+| **Pasajero** | **Keren Becerra** | `frontend/lib/modulos/pasajero/` *(incluye `rutas_pasajero.dart`)* | `frontend/test/modulos/pasajero/` | `flota_bus_gtfs` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia` |
 
 ### Zonas Compartidas y Restringidas (NO editar sin acuerdo explícito)
 
@@ -28,7 +28,7 @@ El equipo está dividido en **4 integrantes**, cada uno dueño de **un solo mód
 | :--- | :--- |
 | `frontend/lib/nucleo/`, `frontend/lib/app/` | Código compartido (tema, widgets base, red, `enrutador_app.dart`). Para agregar pantallas/subrutas de un módulo, editar únicamente `rutas_<modulo>.dart` dentro de la carpeta del módulo. |
 | `frontend/lib/modulos/autenticacion/`, `flota_bus/`, `particulares/`, `reportes_ia/`, `superadmin/` | Repositorios, modelos compartidos, mapa OSM y pantallas transversales. Solo lectura salvo cambio coordinado. |
-| `backend/compartido/`, `backend/migraciones/`, `backend/docker-compose.yml` | Infraestructura común y los 4 puertos (`8001–8004`). No romper contratos OpenAPI ni cambiar puertos sin coordinar. |
+| `backend/compartido/`, `backend/migraciones/`, `backend/docker-compose.yml`, `auth` base y `superadmin` | **Zona compartida:** infraestructura común, `autenticacion_core` (auth base y superadmin) y los 4 puertos (`8001–8004`). No romper contratos OpenAPI ni cambiar puertos sin PR coordinado. |
 | `openspec/` | Fuente única de verdad. Leer siempre antes de programar; solo editar si se acuerda un cambio de especificación o al marcar `- [x]` en tareas propias. |
 | `aplicaciones/` | Proyectos base `BusVeeret` (Android) y `BusVeeret-iOS` (iOS) para ingeniería inversa. **Solo lectura. Nunca modificar.** |
 
