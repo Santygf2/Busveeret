@@ -572,7 +572,7 @@ void main() {
     );
   });
 
-  group('Rutas asignadas al conductor', () {
+  group('Rutas asignadas y recorrido en curso', () {
     Future<void> montar(
       WidgetTester tester, {
       required RepositorioFlotaBusSimulado repositorio,
@@ -651,6 +651,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ruta en curso'), findsNothing);
     });
+
+    testWidgets(
+      'con la ruta en curso muestra su nombre y las paradas autorizadas',
+      (tester) async {
+        await montar(
+          tester,
+          repositorio: RepositorioFlotaBusSimulado(
+            retardoSimulado: Duration.zero,
+          ),
+        );
+        await tester.ensureVisible(find.text('Iniciar ruta'));
+        await tester.tap(find.text('Iniciar ruta'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ruta E21 - Norte Sur'), findsOneWidget);
+        expect(find.text('Terminal Menga a Universidades'), findsOneWidget);
+        expect(find.text('Paradas autorizadas'), findsOneWidget);
+        expect(find.text('Estación Menga'), findsOneWidget);
+        expect(find.text('Torre de Cali'), findsOneWidget);
+        // El bus arranca en Estación Menga: es la parada más cercana.
+        final filaMenga = find.ancestor(
+          of: find.text('Estación Menga'),
+          matching: find.byType(Row),
+        );
+        expect(
+          find.descendant(
+            of: filaMenga.first,
+            matching: find.text('Más cerca'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }
 

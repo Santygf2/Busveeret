@@ -46,9 +46,17 @@ class PanelRutaActiva extends StatelessWidget {
       longitud: viaje.longitud,
     );
 
+    final paradas = ruta != null && ruta!.usaParadas
+        ? ([...ruta!.paradas]..sort((a, b) => a.orden.compareTo(b.orden)))
+        : const <ParadaBus>[];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (ruta != null) ...[
+          _EncabezadoRuta(ruta: ruta!),
+          const SizedBox(height: 12),
+        ],
         MapaBusveeretOsm(
           centro: posicionBus,
           rutaResaltada: ruta?.geometriaVigente ?? const [],
@@ -77,6 +85,10 @@ class PanelRutaActiva extends StatelessWidget {
           velocidadKmh: viaje.velocidadKmh,
           pulsosEnviados: pulsosEnviados,
         ),
+        if (paradas.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ListaParadasRuta(paradas: paradas, posicionBus: posicionBus),
+        ],
         if (ultimaAnomaliaReportada != null) ...[
           const SizedBox(height: 12),
           _AvisoAnomaliaActiva(anomalia: ultimaAnomaliaReportada!),
@@ -243,6 +255,114 @@ class _AvisoDesvioActivo extends StatelessWidget {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EncabezadoRuta extends StatelessWidget {
+  const _EncabezadoRuta({required this.ruta});
+
+  final RutaBus ruta;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(ruta.nombre, style: tema.textTheme.titleLarge),
+        const SizedBox(height: 2),
+        Text(
+          '${ruta.origen} a ${ruta.destino}',
+          style: tema.textTheme.bodyMedium,
+        ),
+      ],
+    );
+  }
+}
+
+/// Paradas autorizadas de la ruta en orden, marcando la más cercana al bus.
+class ListaParadasRuta extends StatelessWidget {
+  const ListaParadasRuta({
+    super.key,
+    required this.paradas,
+    required this.posicionBus,
+  });
+
+  /// Paradas ya ordenadas por `orden`.
+  final List<ParadaBus> paradas;
+  final CoordenadaGeo posicionBus;
+
+  /// Índice de la parada más cercana al bus (distancia plana; basta para comparar).
+  int _indiceMasCercana() {
+    var indice = 0;
+    var mejor = double.infinity;
+    for (var i = 0; i < paradas.length; i++) {
+      final dLat = paradas[i].latitud - posicionBus.latitud;
+      final dLon = paradas[i].longitud - posicionBus.longitud;
+      final distancia = dLat * dLat + dLon * dLon;
+      if (distancia < mejor) {
+        mejor = distancia;
+        indice = i;
+      }
+    }
+    return indice;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final masCercana = _indiceMasCercana();
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+      decoration: BoxDecoration(
+        color: ColoresBusveeret.superficieCabina,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: ColoresBusveeret.bordeCabina),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Paradas autorizadas', style: tema.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          for (var i = 0; i < paradas.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    i == masCercana
+                        ? Icons.near_me_rounded
+                        : Icons.circle_outlined,
+                    size: i == masCercana ? 18 : 12,
+                    color: i == masCercana
+                        ? ColoresBusveeret.rutaCianCabina
+                        : ColoresBusveeret.tintaClaraSecundaria,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      paradas[i].nombre,
+                      style: tema.textTheme.bodyMedium?.copyWith(
+                        color: i == masCercana
+                            ? ColoresBusveeret.tintaClara
+                            : null,
+                      ),
+                    ),
+                  ),
+                  if (i == masCercana)
+                    Text(
+                      'Más cerca',
+                      style: tema.textTheme.bodySmall?.copyWith(
+                        color: ColoresBusveeret.rutaCianCabina,
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );
