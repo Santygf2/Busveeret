@@ -111,7 +111,7 @@ class PanelRutaActiva extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         BotonAccionBusveeret(
-          etiqueta: 'Emitir pulso GPS ahora',
+          etiqueta: 'Enviar ubicación ahora',
           variante: VarianteBotonBusveeret.secundario,
           icono: Icons.my_location_rounded,
           cargando: procesando,
@@ -159,7 +159,7 @@ class _IndicadoresViaje extends StatelessWidget {
           ),
           Expanded(
             child: _Indicador(
-              titulo: 'Pulsos GTFS-RT',
+              titulo: 'Ubicaciones enviadas',
               valor: '$pulsosEnviados',
               color: ColoresBusveeret.tintaClara,
             ),

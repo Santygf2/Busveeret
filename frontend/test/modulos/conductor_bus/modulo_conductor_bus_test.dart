@@ -289,7 +289,7 @@ void main() {
       expect(await repositorio.obtenerViajeActivoConductor(), isNotNull);
 
       final viajeInicial = await repositorio.obtenerViajeActivoConductor();
-      await tocar(tester, 'Emitir pulso GPS ahora');
+      await tocar(tester, 'Enviar ubicación ahora');
       final viajeTrasPulso = await repositorio.obtenerViajeActivoConductor();
       expect(viajeTrasPulso!.latitud, isNot(viajeInicial!.latitud));
 
@@ -839,6 +839,19 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Iniciar ruta'), findsOneWidget);
+    });
+
+    testWidgets('usa palabras claras para la ubicación enviada', (
+      tester,
+    ) async {
+      await montarYIniciar(
+        tester,
+        RepositorioFlotaBusSimulado(retardoSimulado: Duration.zero),
+      );
+
+      expect(find.text('Ubicaciones enviadas'), findsOneWidget);
+      expect(find.text('Enviar ubicación ahora'), findsOneWidget);
+      expect(find.textContaining('GTFS'), findsNothing);
     });
 
     test(

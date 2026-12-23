@@ -133,6 +133,7 @@ class CampoCabinaMinimalista extends StatelessWidget {
                 width: 1.3,
               ),
             ),
+            errorMaxLines: 2,
             errorStyle: GoogleFonts.barlow(
               color: const Color(0xFFFCA5A5),
               fontSize: 12,
