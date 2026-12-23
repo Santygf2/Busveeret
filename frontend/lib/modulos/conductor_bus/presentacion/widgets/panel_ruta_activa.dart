@@ -2,11 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../app/tema/tipografia_busveeret.dart';
-import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
-import '../../../flota_bus/presentacion/widgets/mapa_busveeret_osm.dart';
 import '../../../reportes_ia/modelos/modelos_reportes_ia.dart';
+import 'boton_operacion_cabina.dart';
 import 'indicador_fin_turno.dart';
+import 'lista_paradas_ruta.dart';
+import 'mapa/mapa_cabina.dart';
+import 'refresco_periodico.dart';
+
+/// Ancho disponible desde el que el panel se reparte en dos columnas.
+const double anchoDosColumnas = 700;
 
 /// Vista de la ruta en curso: mapa, indicadores, alerta activa y acciones del conductor.
 class PanelRutaActiva extends StatelessWidget {
@@ -50,77 +55,100 @@ class PanelRutaActiva extends StatelessWidget {
         ? ([...ruta!.paradas]..sort((a, b) => a.orden.compareTo(b.orden)))
         : const <ParadaBus>[];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (ruta != null) ...[
-          _EncabezadoRuta(ruta: ruta!),
-          const SizedBox(height: 12),
-        ],
-        MapaBusveeretOsm(
-          centro: posicionBus,
-          rutaResaltada: ruta?.geometriaVigente ?? const [],
-          paradas: ruta != null && ruta!.usaParadas ? ruta!.paradas : const [],
-          buses: [
-            MarcadorBusMapa(
-              viajeId: viaje.id,
-              etiqueta: 'Tu bus',
-              coordenada: posicionBus,
-              seleccionado: true,
-            ),
-          ],
-          altura: 220,
-        ),
-        if (ruta != null && ruta!.tieneDesvioActivo) ...[
-          const SizedBox(height: 12),
-          _AvisoDesvioActivo(motivo: ruta!.desvioActivo!.motivo),
-        ],
-        const SizedBox(height: 16),
-        IndicadorFinTurno(
-          finTurno: viaje.finTurnoEn,
-          obtenerAhora: obtenerAhora,
-        ),
-        const SizedBox(height: 12),
-        _IndicadoresViaje(
+    final alertas = [
+      if (ruta != null && ruta!.tieneDesvioActivo)
+        _AvisoDesvioActivo(motivo: ruta!.desvioActivo!.motivo),
+      if (ultimaAnomaliaReportada != null)
+        _AvisoAnomaliaActiva(anomalia: ultimaAnomaliaReportada!),
+    ];
+    final tiempos = [
+      IndicadorFinTurno(finTurno: viaje.finTurnoEn, obtenerAhora: obtenerAhora),
+      RefrescoPeriodico(
+        constructor: (_) => _IndicadoresViaje(
+          tiempoEnRuta: obtenerAhora().difference(viaje.iniciadoEn),
           velocidadKmh: viaje.velocidadKmh,
           pulsosEnviados: pulsosEnviados,
         ),
-        if (paradas.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          ListaParadasRuta(paradas: paradas, posicionBus: posicionBus),
-        ],
-        if (ultimaAnomaliaReportada != null) ...[
-          const SizedBox(height: 12),
-          _AvisoAnomaliaActiva(anomalia: ultimaAnomaliaReportada!),
-        ],
-        const SizedBox(height: 14),
-        BotonAccionBusveeret(
-          etiqueta: 'Actualizar ruta',
-          variante: VarianteBotonBusveeret.secundario,
-          icono: Icons.alt_route_rounded,
-          cargando: actualizandoRuta,
-          alPresionar: alActualizarRuta,
+      ),
+    ];
+    final listaParadas = [
+      if (paradas.isNotEmpty)
+        ListaParadasRuta(
+          paradas: paradas,
+          trazado: ruta!.geometriaVigente,
+          posicionBus: posicionBus,
         ),
-        const SizedBox(height: 12),
-        BotonAccionBusveeret(
+    ];
+
+    return LayoutBuilder(
+      builder: (context, limites) {
+        final enDosColumnas = limites.maxWidth >= anchoDosColumnas;
+        final recorrido = [
+          if (ruta != null) _EncabezadoRuta(ruta: ruta!),
+          MapaCabina(
+            trazado: ruta?.geometriaVigente ?? const [],
+            paradas: paradas,
+            posicionBus: posicionBus,
+            rumboGrados: viaje.rumboGrados,
+            altura: enDosColumnas ? 360 : 260,
+          ),
+        ];
+
+        if (!enDosColumnas) {
+          return _Bloques([
+            ...recorrido,
+            ...alertas,
+            ...tiempos,
+            ...listaParadas,
+            _construirAcciones(),
+          ]);
+        }
+        // Tablet u horizontal: el recorrido a un lado y los controles al otro.
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _Bloques([...recorrido, ...listaParadas])),
+            const SizedBox(width: 24),
+            Expanded(
+              child: _Bloques([...alertas, ...tiempos, _construirAcciones()]),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _construirAcciones() {
+    return Column(
+      children: [
+        BotonOperacionCabina(
           etiqueta: 'Reportar anomalía en ruta',
-          variante: VarianteBotonBusveeret.secundario,
           icono: Icons.warning_amber_rounded,
           cargando: procesando,
           alPresionar: alReportarAnomalia,
         ),
-        const SizedBox(height: 12),
-        BotonAccionBusveeret(
+        const SizedBox(height: 14),
+        BotonOperacionCabina(
           etiqueta: 'Enviar ubicación ahora',
-          variante: VarianteBotonBusveeret.secundario,
           icono: Icons.my_location_rounded,
           cargando: procesando,
           alPresionar: alEmitirPulsoGps,
         ),
-        const SizedBox(height: 12),
-        BotonAccionBusveeret(
+        const SizedBox(height: 14),
+        BotonOperacionCabina(
+          etiqueta: 'Actualizar ruta',
+          icono: Icons.alt_route_rounded,
+          cargando: actualizandoRuta,
+          alPresionar: alActualizarRuta,
+        ),
+        // Finalizar queda aparte de los demás para no tocarlo por error.
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 24),
+          child: Divider(color: ColoresBusveeret.bordeCabina, height: 1),
+        ),
+        BotonOperacionCabina(
           etiqueta: 'Finalizar ruta',
-          variante: VarianteBotonBusveeret.peligro,
+          tipo: TipoBotonCabina.peligro,
           icono: Icons.stop_circle_outlined,
           cargando: procesando,
           alPresionar: alFinalizarRuta,
@@ -130,12 +158,34 @@ class PanelRutaActiva extends StatelessWidget {
   }
 }
 
+/// Columna con la misma separación entre bloques.
+class _Bloques extends StatelessWidget {
+  const _Bloques(this.bloques);
+
+  final List<Widget> bloques;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < bloques.length; i++) ...[
+          if (i > 0) const SizedBox(height: 14),
+          bloques[i],
+        ],
+      ],
+    );
+  }
+}
+
 class _IndicadoresViaje extends StatelessWidget {
   const _IndicadoresViaje({
+    required this.tiempoEnRuta,
     required this.velocidadKmh,
     required this.pulsosEnviados,
   });
 
+  final Duration tiempoEnRuta;
   final double velocidadKmh;
   final int pulsosEnviados;
 
@@ -148,23 +198,38 @@ class _IndicadoresViaje extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: ColoresBusveeret.bordeCabina),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _Indicador(
-              titulo: 'Velocidad',
-              valor: '${velocidadKmh.toStringAsFixed(0)} km/h',
-              color: ColoresBusveeret.rutaCianCabina,
-            ),
-          ),
-          Expanded(
-            child: _Indicador(
-              titulo: 'Ubicaciones enviadas',
-              valor: '$pulsosEnviados',
-              color: ColoresBusveeret.tintaClara,
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, limites) {
+          // Con letra grande cada dato ocupa toda la fila para no cortarse.
+          final letraGrande = MediaQuery.textScalerOf(context).scale(10) > 13;
+          final ancho = letraGrande
+              ? limites.maxWidth
+              : (limites.maxWidth - 12) / 2;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final indicador in [
+                _Indicador(
+                  titulo: 'Tiempo en ruta',
+                  valor: IndicadorFinTurno.formatearRestante(tiempoEnRuta),
+                  color: ColoresBusveeret.tintaClara,
+                ),
+                _Indicador(
+                  titulo: 'Velocidad',
+                  valor: '${velocidadKmh.toStringAsFixed(0)} km/h',
+                  color: ColoresBusveeret.rutaCianCabina,
+                ),
+                _Indicador(
+                  titulo: 'Ubicaciones enviadas',
+                  valor: '$pulsosEnviados',
+                  color: ColoresBusveeret.tintaClara,
+                ),
+              ])
+                SizedBox(width: ancho, child: indicador),
+            ],
+          );
+        },
       ),
     );
   }
@@ -184,18 +249,20 @@ class _Indicador extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(titulo, style: tema.textTheme.bodyMedium),
-        Text(
-          valor,
-          style: TipografiaBusveeret.credencialTabular(
-            color: color,
-            tamano: 22,
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titulo, style: tema.textTheme.bodyMedium),
+          Text(
+            valor,
+            style: TipografiaBusveeret.credencialTabular(
+              color: color,
+              tamano: 22,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -279,92 +346,6 @@ class _EncabezadoRuta extends StatelessWidget {
           style: tema.textTheme.bodyMedium,
         ),
       ],
-    );
-  }
-}
-
-/// Paradas autorizadas de la ruta en orden, marcando la más cercana al bus.
-class ListaParadasRuta extends StatelessWidget {
-  const ListaParadasRuta({
-    super.key,
-    required this.paradas,
-    required this.posicionBus,
-  });
-
-  /// Paradas ya ordenadas por `orden`.
-  final List<ParadaBus> paradas;
-  final CoordenadaGeo posicionBus;
-
-  /// Índice de la parada más cercana al bus (distancia plana; basta para comparar).
-  int _indiceMasCercana() {
-    var indice = 0;
-    var mejor = double.infinity;
-    for (var i = 0; i < paradas.length; i++) {
-      final dLat = paradas[i].latitud - posicionBus.latitud;
-      final dLon = paradas[i].longitud - posicionBus.longitud;
-      final distancia = dLat * dLat + dLon * dLon;
-      if (distancia < mejor) {
-        mejor = distancia;
-        indice = i;
-      }
-    }
-    return indice;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final masCercana = _indiceMasCercana();
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-      decoration: BoxDecoration(
-        color: ColoresBusveeret.superficieCabina,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ColoresBusveeret.bordeCabina),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Paradas autorizadas', style: tema.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          for (var i = 0; i < paradas.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  Icon(
-                    i == masCercana
-                        ? Icons.near_me_rounded
-                        : Icons.circle_outlined,
-                    size: i == masCercana ? 18 : 12,
-                    color: i == masCercana
-                        ? ColoresBusveeret.rutaCianCabina
-                        : ColoresBusveeret.tintaClaraSecundaria,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      paradas[i].nombre,
-                      style: tema.textTheme.bodyMedium?.copyWith(
-                        color: i == masCercana
-                            ? ColoresBusveeret.tintaClara
-                            : null,
-                      ),
-                    ),
-                  ),
-                  if (i == masCercana)
-                    Text(
-                      'Más cerca',
-                      style: tema.textTheme.bodySmall?.copyWith(
-                        color: ColoresBusveeret.rutaCianCabina,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ),
     );
   }
 }

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/tema/colores_busveeret.dart';
-import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
+import 'boton_operacion_cabina.dart';
 
 /// Selector de ruta asignada con validación visual del turno y botón "Iniciar ruta".
 class SelectorRutaConductor extends StatelessWidget {
@@ -57,8 +57,9 @@ class SelectorRutaConductor extends StatelessWidget {
           TarjetaValidacionTurno(validacion: validacion!),
         ],
         const SizedBox(height: 20),
-        BotonAccionBusveeret(
+        BotonOperacionCabina(
           etiqueta: 'Iniciar ruta',
+          tipo: TipoBotonCabina.principal,
           icono: Icons.play_arrow_rounded,
           cargando: procesando,
           alPresionar: alIniciarRuta,
@@ -82,31 +83,35 @@ class _OpcionRuta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    return GestureDetector(
-      onTap: alPresionar,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: ColoresBusveeret.superficieCabina,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: seleccionada
-                ? ColoresBusveeret.rutaCianCabina
-                : ColoresBusveeret.bordeCabina,
-            width: seleccionada ? 1.8 : 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(ruta.nombre, style: tema.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(
-              '${ruta.origen} a ${ruta.destino} · ${ruta.duracionEstimadaMin} min estimados',
-              style: tema.textTheme.bodyMedium,
+    return Semantics(
+      button: true,
+      selected: seleccionada,
+      child: GestureDetector(
+        onTap: alPresionar,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: ColoresBusveeret.superficieCabina,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: seleccionada
+                  ? ColoresBusveeret.rutaCianCabina
+                  : ColoresBusveeret.bordeCabina,
+              width: seleccionada ? 1.8 : 1,
             ),
-          ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(ruta.nombre, style: tema.textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                '${ruta.origen} a ${ruta.destino} · ${ruta.duracionEstimadaMin} min estimados',
+                style: tema.textTheme.bodyMedium,
+              ),
+            ],
+          ),
         ),
       ),
     );

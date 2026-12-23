@@ -691,7 +691,7 @@ void main() {
         expect(find.text('Paradas autorizadas'), findsOneWidget);
         expect(find.text('Estación Menga'), findsOneWidget);
         expect(find.text('Torre de Cali'), findsOneWidget);
-        // El bus arranca en Estación Menga: es la parada más cercana.
+        // El bus arranca en Estación Menga; la próxima es Torre de Cali.
         final filaMenga = find.ancestor(
           of: find.text('Estación Menga'),
           matching: find.byType(Row),
@@ -699,7 +699,7 @@ void main() {
         expect(
           find.descendant(
             of: filaMenga.first,
-            matching: find.text('Más cerca'),
+            matching: find.text('Estás aquí'),
           ),
           findsOneWidget,
         );
@@ -877,8 +877,8 @@ void main() {
         expect(contenedor.read(proveedorCabinaConductor).enRuta, isTrue);
 
         final resultados = await Future.wait([
-          controlador.finalizarRuta(),
-          controlador.finalizarRuta(),
+          controlador.finalizarRuta(ahora: DateTime(2026, 12, 17, 11, 0)),
+          controlador.finalizarRuta(ahora: DateTime(2026, 12, 17, 11, 0)),
         ]);
 
         expect(resultados, [isTrue, isFalse]);

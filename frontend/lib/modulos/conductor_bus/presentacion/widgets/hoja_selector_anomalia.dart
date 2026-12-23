@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/tema/colores_busveeret.dart';
-import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
+import '../../../../app/tema/tema_busveeret.dart';
 import '../../../reportes_ia/modelos/modelos_reportes_ia.dart';
+import 'boton_operacion_cabina.dart';
 
 /// Abre la hoja inferior para elegir el tipo de anomalía en ruta.
 ///
@@ -11,10 +12,13 @@ Future<TipoIncidenteConductor?> mostrarSelectorAnomalia(BuildContext context) {
   return showModalBottomSheet<TipoIncidenteConductor>(
     context: context,
     backgroundColor: ColoresBusveeret.superficieCabina,
+    // Con letra grande la hoja puede crecer y desplazarse.
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (contextoHoja) {
-      final tema = Theme.of(contextoHoja);
+      final tema = TemaBusveeret.cabinaOscura;
       return SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -37,9 +41,8 @@ Future<TipoIncidenteConductor?> mostrarSelectorAnomalia(BuildContext context) {
               for (final tipo in TipoIncidenteConductor.values) ...[
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: BotonAccionBusveeret(
+                  child: BotonOperacionCabina(
                     etiqueta: tipo.etiqueta,
-                    variante: VarianteBotonBusveeret.secundario,
                     alPresionar: () => Navigator.of(contextoHoja).pop(tipo),
                   ),
                 ),

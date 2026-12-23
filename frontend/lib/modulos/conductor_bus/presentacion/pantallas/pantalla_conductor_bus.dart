@@ -5,15 +5,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/rutas/rutas_app.dart';
 import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../app/tema/tema_busveeret.dart';
-import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../estado/controlador_cabina_conductor.dart';
 import '../widgets/aviso_error_cabina.dart';
+import '../widgets/aviso_informativo_cabina.dart';
+import '../widgets/boton_operacion_cabina.dart';
 import '../widgets/hoja_selector_anomalia.dart';
 import '../widgets/panel_ruta_activa.dart';
+import '../widgets/refresco_periodico.dart';
 import '../widgets/selector_ruta_conductor.dart';
+import '../widgets/tarjeta_resumen_ruta.dart';
 
 /// Vista operativa de Cabina Oscura para Conductor de Bus (Tarea 4.4).
 ///
@@ -60,7 +63,16 @@ class PantallaConductorBus extends ConsumerWidget {
             body: SafeArea(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 500),
+                  // En ruta aprovecha el ancho de una tablet; el resto se lee
+                  // mejor en una sola columna.
+                  constraints: BoxConstraints(
+                    maxWidth:
+                        estado.enRuta &&
+                            MediaQuery.sizeOf(context).width >=
+                                anchoDosColumnas + 48
+                        ? 1100
+                        : 500,
+                  ),
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
@@ -69,16 +81,7 @@ class PantallaConductorBus extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        EncabezadoMarcaBusveeret(
-                          accionDerecha: InsigniaEstado(
-                            texto: estado.enRuta
-                                ? 'Transmitiendo GPS'
-                                : 'En espera',
-                            tono: estado.enRuta
-                                ? TonoInsigniaEstado.activo
-                                : TonoInsigniaEstado.pendiente,
-                          ),
-                        ),
+                        _EncabezadoCabina(enRuta: estado.enRuta),
                         const SizedBox(height: 24),
                         Text(
                           estado.enRuta ? 'Ruta en curso' : 'Cabina de turno',
@@ -104,6 +107,24 @@ class PantallaConductorBus extends ConsumerWidget {
                           ),
                           const SizedBox(height: 16),
                         ],
+                        if (estado.errorActualizacion != null) ...[
+                          AvisoErrorCabina(
+                            mensaje:
+                                'No pudimos actualizar tu ruta. ${estado.errorActualizacion!}',
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                        if (estado.aviso != null) ...[
+                          AvisoInformativoCabina(mensaje: estado.aviso!),
+                          const SizedBox(height: 16),
+                        ],
+                        if (estado.resumen != null && !estado.enRuta) ...[
+                          TarjetaResumenRuta(
+                            resumen: estado.resumen!,
+                            alCerrar: controlador.cerrarResumen,
+                          ),
+                          const SizedBox(height: 20),
+                        ],
                         if (estado.cargando)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 32),
@@ -128,11 +149,14 @@ class PantallaConductorBus extends ConsumerWidget {
                                 _finalizarRuta(context, controlador),
                           )
                         else if (!_cargaFallida(estado))
-                          _construirSelector(estado, controlador),
+                          // El permiso de inicio depende de la hora: se revisa solo.
+                          RefrescoPeriodico(
+                            constructor: (_) =>
+                                _construirSelector(estado, controlador),
+                          ),
                         const SizedBox(height: 26),
-                        BotonAccionBusveeret(
+                        BotonOperacionCabina(
                           etiqueta: 'Cerrar sesión',
-                          variante: VarianteBotonBusveeret.secundario,
                           icono: Icons.logout_rounded,
                           alPresionar: () =>
                               _cerrarSesion(context, ref, estado.enRuta),
@@ -253,9 +277,10 @@ class PantallaConductorBus extends ConsumerWidget {
     BuildContext context,
     ControladorCabinaConductor controlador,
   ) async {
-    final cambio = await controlador.actualizarRuta();
-    // Si hubo cambio, el aviso lo muestra el `ref.listen` del desvío.
-    if (!cambio && context.mounted) {
+    final resultado = await controlador.actualizarRuta();
+    // Si hubo cambio, el aviso lo muestra el `ref.listen` del desvío; si falló,
+    // el recuadro de error de la pantalla.
+    if (resultado == ResultadoActualizacionRuta.sinCambios && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tu ruta no tiene cambios.')),
       );
@@ -283,7 +308,7 @@ class PantallaConductorBus extends ConsumerWidget {
     BuildContext context,
     ControladorCabinaConductor controlador,
   ) async {
-    final finalizada = await controlador.finalizarRuta();
+    final finalizada = await controlador.finalizarRuta(ahora: _ahora);
     if (finalizada && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -291,5 +316,32 @@ class PantallaConductorBus extends ConsumerWidget {
         ),
       );
     }
+  }
+}
+
+/// Marca y estado de la cabina. Con letra grande el estado baja a otra línea,
+/// porque al lado de la marca no cabe.
+class _EncabezadoCabina extends StatelessWidget {
+  const _EncabezadoCabina({required this.enRuta});
+
+  final bool enRuta;
+
+  @override
+  Widget build(BuildContext context) {
+    final insignia = InsigniaEstado(
+      texto: enRuta ? 'Transmitiendo GPS' : 'En espera',
+      tono: enRuta ? TonoInsigniaEstado.activo : TonoInsigniaEstado.pendiente,
+    );
+    if (MediaQuery.textScalerOf(context).scale(10) <= 13) {
+      return EncabezadoMarcaBusveeret(accionDerecha: insignia);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MediaQuery.withNoTextScaling(child: const EncabezadoMarcaBusveeret()),
+        const SizedBox(height: 10),
+        insignia,
+      ],
+    );
   }
 }

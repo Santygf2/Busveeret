@@ -24,6 +24,29 @@ const String codigoViajeYaEnCurso = 'VIAJE_YA_EN_CURSO';
 /// Cada cuánto se consulta la ruta mientras está en curso, para detectar desvíos de la empresa.
 const Duration intervaloActualizacionRuta = Duration(minutes: 1);
 
+/// Resultado de volver a consultar la ruta.
+enum ResultadoActualizacionRuta { conCambios, sinCambios, fallida }
+
+/// Datos del recorrido que el conductor acaba de finalizar.
+class ResumenRuta {
+  const ResumenRuta({
+    required this.nombreRuta,
+    required this.duracion,
+    required this.ubicacionesEnviadas,
+    required this.anomaliasReportadas,
+    this.conteoParcial = false,
+  });
+
+  final String nombreRuta;
+  final Duration duracion;
+  final int ubicacionesEnviadas;
+  final int anomaliasReportadas;
+
+  /// `true` si la ruta se recuperó a mitad de camino: los conteos solo incluyen
+  /// lo hecho desde que se abrió esta cabina.
+  final bool conteoParcial;
+}
+
 /// Estado inmutable de la Cabina del Conductor de Bus.
 class EstadoCabinaConductor {
   const EstadoCabinaConductor({
@@ -34,10 +57,15 @@ class EstadoCabinaConductor {
     this.viajeActivo,
     this.ultimaAnomaliaReportada,
     this.pulsosEnviados = 0,
+    this.anomaliasReportadas = 0,
+    this.viajeRecuperado = false,
+    this.resumen,
     this.cargando = true,
     this.procesando = false,
     this.actualizandoRuta = false,
     this.error,
+    this.errorActualizacion,
+    this.aviso,
   });
 
   final List<RutaBus> rutas;
@@ -49,12 +77,27 @@ class EstadoCabinaConductor {
   final ViajeBusActivo? viajeActivo;
   final ReporteIncidente? ultimaAnomaliaReportada;
   final int pulsosEnviados;
+
+  /// Anomalías publicadas en la ruta en curso desde esta cabina.
+  final int anomaliasReportadas;
+
+  /// `true` si la ruta ya venía en curso al abrir la cabina.
+  final bool viajeRecuperado;
+
+  /// Resumen de la última ruta finalizada, hasta que el conductor lo cierre.
+  final ResumenRuta? resumen;
   final bool cargando;
   final bool procesando;
 
   /// `true` mientras se vuelve a consultar la ruta para ver si hay desvíos.
   final bool actualizandoRuta;
   final String? error;
+
+  /// Fallo al consultar la ruta; se borra solo cuando la consulta vuelve a funcionar.
+  final String? errorActualizacion;
+
+  /// Mensaje informativo que no es un error (por ejemplo, ruta recuperada).
+  final String? aviso;
 
   /// `true` mientras el conductor tiene una ruta en curso.
   bool get enRuta => viajeActivo != null;
@@ -98,10 +141,15 @@ class EstadoCabinaConductor {
     Object? viajeActivo = _sinCambio,
     Object? ultimaAnomaliaReportada = _sinCambio,
     int? pulsosEnviados,
+    int? anomaliasReportadas,
+    bool? viajeRecuperado,
+    Object? resumen = _sinCambio,
     bool? cargando,
     bool? procesando,
     bool? actualizandoRuta,
     Object? error = _sinCambio,
+    Object? errorActualizacion = _sinCambio,
+    Object? aviso = _sinCambio,
   }) {
     return EstadoCabinaConductor(
       rutas: rutas ?? this.rutas,
@@ -119,10 +167,19 @@ class EstadoCabinaConductor {
           ? this.ultimaAnomaliaReportada
           : ultimaAnomaliaReportada as ReporteIncidente?,
       pulsosEnviados: pulsosEnviados ?? this.pulsosEnviados,
+      anomaliasReportadas: anomaliasReportadas ?? this.anomaliasReportadas,
+      viajeRecuperado: viajeRecuperado ?? this.viajeRecuperado,
+      resumen: identical(resumen, _sinCambio)
+          ? this.resumen
+          : resumen as ResumenRuta?,
       cargando: cargando ?? this.cargando,
       procesando: procesando ?? this.procesando,
       actualizandoRuta: actualizandoRuta ?? this.actualizandoRuta,
       error: identical(error, _sinCambio) ? this.error : error as String?,
+      errorActualizacion: identical(errorActualizacion, _sinCambio)
+          ? this.errorActualizacion
+          : errorActualizacion as String?,
+      aviso: identical(aviso, _sinCambio) ? this.aviso : aviso as String?,
     );
   }
 }
@@ -154,7 +211,7 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
   /// Carga rutas de la empresa, turnos del conductor y su viaje activo (si existe).
   Future<void> cargarCabina() async {
     if (!ref.mounted) return;
-    state = state.copiarCon(cargando: true, error: null);
+    state = state.copiarCon(cargando: true, error: null, aviso: null);
 
     try {
       // Sin sesión no se inventa una cédula: se envía vacía y el repositorio
@@ -172,6 +229,7 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
         turnos: turnos,
         conductorId: conductor?.conductorId,
         viajeActivo: viaje,
+        viajeRecuperado: viaje != null,
       );
       // Se preselecciona la ruta en curso o la primera que el conductor puede elegir.
       final opciones = state.rutasParaElegir;
@@ -190,9 +248,11 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
   }
 
   /// Vuelve a consultar las rutas de la empresa para reflejar desvíos activados
-  /// o retirados. Retorna `true` si la ruta seleccionada cambió su desvío.
-  Future<bool> actualizarRuta() async {
-    if (!ref.mounted || state.actualizandoRuta) return false;
+  /// o retirados, e indica si la ruta seleccionada cambió su desvío.
+  Future<ResultadoActualizacionRuta> actualizarRuta() async {
+    if (!ref.mounted || state.actualizandoRuta) {
+      return ResultadoActualizacionRuta.fallida;
+    }
     final desvioAnterior = state.rutaSeleccionada?.desvioActivo;
     // No limpia `error`: la consulta automática no debe borrar un aviso que el
     // conductor aún no ha leído (por ejemplo, un fallo al finalizar).
@@ -200,8 +260,8 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
 
     try {
       final rutas = await _repositorioFlota.listarRutas();
-      if (!ref.mounted) return false;
-      state = state.copiarCon(rutas: rutas);
+      if (!ref.mounted) return ResultadoActualizacionRuta.fallida;
+      state = state.copiarCon(rutas: rutas, errorActualizacion: null);
       final desvioNuevo = state.rutaSeleccionada?.desvioActivo;
       // Solo cuenta como cambio si se activó, se retiró o cambió el motivo del desvío vigente.
       final motivoAntes = desvioAnterior?.activo == true
@@ -210,12 +270,14 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
       final motivoAhora = desvioNuevo?.activo == true
           ? desvioNuevo!.motivo
           : null;
-      return motivoAntes != motivoAhora;
+      return motivoAntes != motivoAhora
+          ? ResultadoActualizacionRuta.conCambios
+          : ResultadoActualizacionRuta.sinCambios;
     } on ExcepcionApi catch (e) {
       if (ref.mounted) {
-        state = state.copiarCon(error: e.mensaje);
+        state = state.copiarCon(errorActualizacion: e.mensaje);
       }
-      return false;
+      return ResultadoActualizacionRuta.fallida;
     } finally {
       if (ref.mounted) {
         state = state.copiarCon(actualizandoRuta: false);
@@ -247,7 +309,11 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
           ahora: ahora,
         );
         if (!ref.mounted) return;
-        state = state.copiarCon(viajeActivo: viaje, pulsosEnviados: 1);
+        state = _sinDatosDeViaje().copiarCon(
+          viajeActivo: viaje,
+          pulsosEnviados: 1,
+          resumen: null,
+        );
       },
       alFallar: (e) async {
         if (e.codigoInterno == codigoViajeYaEnCurso) {
@@ -263,15 +329,32 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
     try {
       final viaje = await _repositorioFlota.obtenerViajeActivoConductor();
       if (!ref.mounted || viaje == null) return;
-      state = state.copiarCon(
+      state = _sinDatosDeViaje().copiarCon(
         viajeActivo: viaje,
+        viajeRecuperado: true,
         rutaSeleccionadaId: viaje.rutaId,
-        error: 'Ya tenías una ruta en curso. La recuperamos para que la continúes.',
+        resumen: null,
+        error: null,
+        aviso: 'Ya tenías una ruta en curso. La recuperamos para que la continúes.',
       );
     } on ExcepcionApi {
       // Se conserva el mensaje original del servidor.
     }
   }
+
+  /// Estado sin viaje ni datos del recorrido anterior (alerta, conteos y fallos),
+  /// para que nada de una ruta aparezca en la siguiente.
+  EstadoCabinaConductor _sinDatosDeViaje() => state.copiarCon(
+    viajeActivo: null,
+    ultimaAnomaliaReportada: null,
+    pulsosEnviados: 0,
+    anomaliasReportadas: 0,
+    viajeRecuperado: false,
+    errorActualizacion: null,
+  );
+
+  /// Oculta el resumen de la última ruta finalizada.
+  void cerrarResumen() => state = state.copiarCon(resumen: null);
 
   /// Si el servidor indica que el viaje ya no está en curso, la cabina deja de
   /// mostrarlo como activo para que el conductor pueda iniciar otro.
@@ -279,10 +362,9 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
     if (!codigosViajeNoActivo.contains(e.codigoInterno) || !ref.mounted) {
       return;
     }
-    state = state.copiarCon(
-      viajeActivo: null,
-      pulsosEnviados: 0,
-      error: 'Esta ruta ya estaba finalizada. Puedes iniciar una nueva.',
+    state = _sinDatosDeViaje().copiarCon(
+      error: null,
+      aviso: 'Esta ruta ya estaba finalizada. Puedes iniciar una nueva.',
     );
   }
 
@@ -325,16 +407,30 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
             longitud: viaje.longitud,
           );
       if (!ref.mounted) return;
-      state = state.copiarCon(ultimaAnomaliaReportada: reporte);
+      state = state.copiarCon(
+        ultimaAnomaliaReportada: reporte,
+        anomaliasReportadas: state.anomaliasReportadas + 1,
+      );
     });
   }
 
-  /// Finaliza la ruta en curso y detiene la difusión GPS. Retorna `true` si se cerró.
-  Future<bool> finalizarRuta() {
+  /// Finaliza la ruta en curso, detiene la difusión GPS y deja el resumen del
+  /// recorrido hasta el momento [ahora]. Retorna `true` si se cerró.
+  Future<bool> finalizarRuta({required DateTime ahora}) {
     return _ejecutarOperacion(() async {
       await _repositorioFlota.finalizarViajeConductor();
       if (!ref.mounted) return;
-      state = state.copiarCon(viajeActivo: null, pulsosEnviados: 0);
+      final viaje = state.viajeActivo;
+      if (viaje == null) return;
+      final duracion = ahora.difference(viaje.iniciadoEn);
+      final resumen = ResumenRuta(
+        nombreRuta: state.rutaSeleccionada?.nombre ?? 'tu ruta',
+        duracion: duracion.isNegative ? Duration.zero : duracion,
+        ubicacionesEnviadas: state.pulsosEnviados,
+        anomaliasReportadas: state.anomaliasReportadas,
+        conteoParcial: state.viajeRecuperado,
+      );
+      state = _sinDatosDeViaje().copiarCon(resumen: resumen);
     }, alFallar: _soltarViajeSiYaNoEstaActivo);
   }
 
@@ -348,7 +444,7 @@ class ControladorCabinaConductor extends Notifier<EstadoCabinaConductor> {
     Future<void> Function(ExcepcionApi error)? alFallar,
   }) async {
     if (state.procesando) return false;
-    state = state.copiarCon(procesando: true, error: null);
+    state = state.copiarCon(procesando: true, error: null, aviso: null);
     try {
       await operacion();
       return true;
