@@ -210,6 +210,11 @@ async def actualizar_conductor(
         horarios_turno=turnos,
         ruta_habitual_id=peticion.ruta_habitual_id,
         activo=peticion.activo,
+        # `null` explícito quita la ruta; si el campo no viene, se conserva.
+        quitar_ruta_habitual=(
+            "ruta_habitual_id" in peticion.model_fields_set
+            and peticion.ruta_habitual_id is None
+        ),
     )
     return mapear_conductor(conductor)
 

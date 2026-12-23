@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +16,7 @@ import '../../../../nucleo/widgets/encabezado_marca_busveeret.dart';
 import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../../autenticacion/modelos/modelos_autenticacion.dart';
+import '../../datos/enlace/abrir_enlace.dart';
 import '../../datos/repositorio_empresas.dart';
 import '../../modelos/modelos_wompi.dart';
 import '../widgets/aviso_empresa.dart';
@@ -34,12 +37,14 @@ class PantallaPagoWompiEmpresa extends ConsumerStatefulWidget {
 class _PantallaPagoWompiEmpresaState
     extends ConsumerState<PantallaPagoWompiEmpresa> {
   static const int _tarifaMensualCop = 150000;
+  static const Duration _intervaloVerificacion = Duration(seconds: 5);
 
   EstadoEmpresaDetalle? _detalle;
   CheckoutWompi? _checkoutActivo;
   bool _cargando = true;
   bool _procesandoPago = false;
   String? _error;
+  Timer? _verificacion;
 
   @override
   void initState() {
@@ -47,11 +52,53 @@ class _PantallaPagoWompiEmpresaState
     _cargarEstadoEmpresa();
   }
 
-  Future<void> _cargarEstadoEmpresa() async {
-    setState(() {
-      _cargando = _detalle == null;
-      _error = null;
-    });
+  @override
+  void dispose() {
+    _verificacion?.cancel();
+    super.dispose();
+  }
+
+  /// Wompi avisa al backend, no a la app: mientras se espera el pago hay que
+  /// preguntar. En modo simulado lo resuelven los botones de Sandbox.
+  void _vigilarPago() {
+    _verificacion?.cancel();
+    if (ConfiguracionEntorno.usarModoSimulado) return;
+    _verificacion = Timer.periodic(
+      _intervaloVerificacion,
+      (_) => _cargarEstadoEmpresa(automatica: true),
+    );
+  }
+
+  void _aplicarDetalle(EstadoEmpresaDetalle detalle) {
+    _detalle = detalle;
+    final referencia = _checkoutActivo?.referenciaPago;
+    if (referencia == null) return;
+    final resuelto = detalle.suscripciones.any(
+      (s) => s.referenciaPago == referencia && s.estado != 'pendiente',
+    );
+    if (resuelto) {
+      _checkoutActivo = null;
+      _verificacion?.cancel();
+    }
+  }
+
+  void _abrirWompi(String url) {
+    if (abrirEnlace(url)) return;
+    Clipboard.setData(ClipboardData(text: url));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Enlace de pago copiado. Pégalo en tu navegador.'),
+      ),
+    );
+  }
+
+  Future<void> _cargarEstadoEmpresa({bool automatica = false}) async {
+    if (!automatica) {
+      setState(() {
+        _cargando = _detalle == null;
+        _error = null;
+      });
+    }
 
     try {
       final sesion = ref.read(proveedorSesion);
@@ -60,9 +107,9 @@ class _PantallaPagoWompiEmpresaState
           .obtenerMiEmpresa(empresaFallback: sesion?.empresa);
       if (!mounted) return;
       ref.read(proveedorSesion.notifier).actualizarEmpresa(detalle.empresa);
-      setState(() => _detalle = detalle);
+      setState(() => _aplicarDetalle(detalle));
     } on ExcepcionApi catch (e) {
-      if (!mounted) return;
+      if (!mounted || automatica) return;
       setState(() => _error = e.mensaje);
     } finally {
       if (mounted) {
@@ -92,6 +139,7 @@ class _PantallaPagoWompiEmpresaState
         _checkoutActivo = checkout;
         _detalle = detalle;
       });
+      _vigilarPago();
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
       setState(() => _error = e.mensaje);
@@ -170,7 +218,8 @@ class _PantallaPagoWompiEmpresaState
   EtapaPagoEmpresa _etapa(bool estaActiva, List<SuscripcionResumen> lista) {
     if (estaActiva) return EtapaPagoEmpresa.activa;
     if (_checkoutActivo != null) return EtapaPagoEmpresa.enProceso;
-    if (lista.isNotEmpty && lista.first.estado == 'rechazada') {
+    const fallidos = {'rechazada', 'anulada', 'error'};
+    if (lista.isNotEmpty && fallidos.contains(lista.first.estado)) {
       return EtapaPagoEmpresa.rechazado;
     }
     return EtapaPagoEmpresa.sinPagar;
@@ -348,6 +397,15 @@ class _PantallaPagoWompiEmpresaState
             alRechazar: () => _simularRespuestaWompi(aprobada: false),
           ),
           const SizedBox(height: 10),
+        ] else ...[
+          PresionableEmpresa(
+            child: BotonAccionBusveeret(
+              etiqueta: 'Abrir Wompi para pagar',
+              icono: Icons.open_in_new_rounded,
+              alPresionar: () => _abrirWompi(checkout.urlCheckout),
+            ),
+          ),
+          const SizedBox(height: 10),
         ],
         BotonAccionBusveeret(
           etiqueta: 'Verificar estado de pago',
@@ -497,6 +555,8 @@ class _FilaSuscripcion extends StatelessWidget {
     final (texto, tono) = switch (suscripcion.estado) {
       'aprobada' => ('Aprobada', TonoInsigniaEstado.activo),
       'rechazada' => ('Rechazada', TonoInsigniaEstado.alerta),
+      'anulada' => ('Anulada', TonoInsigniaEstado.alerta),
+      'error' => ('Con error', TonoInsigniaEstado.alerta),
       _ => ('Pendiente', TonoInsigniaEstado.pendiente),
     };
     return Padding(

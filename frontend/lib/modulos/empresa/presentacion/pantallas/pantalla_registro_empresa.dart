@@ -10,6 +10,7 @@ import '../../../../nucleo/red/cliente_api.dart';
 import '../../../../nucleo/validadores/validadores_formulario.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../../autenticacion/modelos/modelos_autenticacion.dart';
+import '../../datos/repositorio_empresas.dart';
 import '../widgets/indicador_pasos_empresa.dart';
 import '../widgets/movimiento_empresa.dart';
 
@@ -246,6 +247,20 @@ class _PantallaRegistroEmpresaState
     }
   }
 
+  /// El inicio de sesión del backend no trae los datos de la empresa. Si esta
+  /// consulta falla, el panel la vuelve a intentar.
+  Future<EmpresaResumen?> _consultarMiEmpresa() async {
+    try {
+      final detalle = await ref
+          .read(proveedorRepositorioEmpresas)
+          .obtenerMiEmpresa();
+      ref.read(proveedorSesion.notifier).actualizarEmpresa(detalle.empresa);
+      return detalle.empresa;
+    } on ExcepcionApi {
+      return null;
+    }
+  }
+
   Future<void> _iniciarSesionEmpresa() async {
     if (!(_llaveFormularioLogin.currentState?.validate() ?? false)) return;
 
@@ -263,12 +278,22 @@ class _PantallaRegistroEmpresaState
             codigoOtp: _otpLoginCtrl.text,
           );
       if (!mounted) return;
-      final pendientePago =
-          sesion.empresa?.estadoSuscripcion ==
-          EstadoSuscripcionEmpresa.pendientePago;
-      context.go(
-        pendientePago ? RutasApp.pagoWompiEmpresa : RutasApp.panelEmpresa,
-      );
+      if (sesion.rolActivo != RolUsuario.adminEmpresa) {
+        await ref.read(proveedorSesion.notifier).cerrarSesion();
+        if (!mounted) return;
+        setState(
+          () => _error =
+              'Esta cuenta no administra una empresa. Entra desde el perfil '
+              'que te corresponde.',
+        );
+        return;
+      }
+      final empresa = sesion.empresa ?? await _consultarMiEmpresa();
+      if (!mounted) return;
+      final debePagar =
+          empresa != null &&
+          empresa.estadoSuscripcion != EstadoSuscripcionEmpresa.activa;
+      context.go(debePagar ? RutasApp.pagoWompiEmpresa : RutasApp.panelEmpresa);
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
       setState(() => _error = e.mensaje);

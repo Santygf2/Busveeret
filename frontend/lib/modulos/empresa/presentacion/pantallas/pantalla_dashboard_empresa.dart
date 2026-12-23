@@ -13,6 +13,7 @@ import '../../../../nucleo/widgets/insignia_estado.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../../datos/repositorio_conductores_empresa.dart';
+import '../../datos/repositorio_empresas.dart';
 import '../../datos/repositorio_monitoreo_empresa.dart';
 import '../../datos/repositorio_rutas_empresa.dart';
 import '../../dominio/eventos_flota.dart';
@@ -56,6 +57,7 @@ class _PantallaDashboardEmpresaState
   StreamSubscription<EventoFlota>? _eventos;
   bool _canalAbierto = false;
   DateTime? _ultimaConsulta;
+  bool _sesionVencida = false;
   DateTime _ahora = DateTime.now();
   DateTime? _actualizadoEn;
   String? _errorEnVivo;
@@ -64,6 +66,7 @@ class _PantallaDashboardEmpresaState
   void initState() {
     super.initState();
     _cargarTodo();
+    _cargarEmpresa();
     _pulsoEnVivo = Timer.periodic(
       RepositorioMonitoreoEmpresa.intervalo,
       (_) => _latido(),
@@ -81,7 +84,23 @@ class _PantallaDashboardEmpresaState
     super.dispose();
   }
 
+  /// Tras iniciar sesión con el backend, la sesión llega sin la empresa.
+  Future<void> _cargarEmpresa() async {
+    final sesion = ref.read(proveedorSesion);
+    if (sesion == null || sesion.empresa != null) return;
+    try {
+      final detalle = await ref
+          .read(proveedorRepositorioEmpresas)
+          .obtenerMiEmpresa();
+      if (!mounted) return;
+      ref.read(proveedorSesion.notifier).actualizarEmpresa(detalle.empresa);
+    } on ExcepcionApi {
+      // El panel funciona sin el nombre; no se inventa uno.
+    }
+  }
+
   void _latido() {
+    if (_sesionVencida) return;
     final ahora = DateTime.now();
     final reciente =
         _ultimaConsulta != null &&
@@ -151,6 +170,10 @@ class _PantallaDashboardEmpresaState
       setState(() {
         _ahora = DateTime.now();
         _errorEnVivo = e.mensaje;
+        if (e.codigoEstado == 401) {
+          _sesionVencida = true;
+          _error = 'Tu sesión venció. Ciérrala y vuelve a entrar.';
+        }
       });
     }
   }
@@ -347,7 +370,7 @@ class _PantallaDashboardEmpresaState
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final sesion = ref.watch(proveedorSesion);
-    final codigoEmpresa = sesion?.empresa?.codigoEmpresa ?? 'BUS-A1B2C3';
+    final empresa = sesion?.empresa;
 
     return Scaffold(
       body: SafeArea(
@@ -360,10 +383,12 @@ class _PantallaDashboardEmpresaState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   EncabezadoMarcaBusveeret(
-                    accionDerecha: InsigniaEstado(
-                      texto: codigoEmpresa,
-                      tono: TonoInsigniaEstado.activo,
-                    ),
+                    accionDerecha: empresa == null
+                        ? null
+                        : InsigniaEstado(
+                            texto: empresa.codigoEmpresa,
+                            tono: TonoInsigniaEstado.activo,
+                          ),
                   ),
                   const SizedBox(height: 24),
                   Text(
@@ -372,8 +397,8 @@ class _PantallaDashboardEmpresaState
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    sesion?.empresa?.razonSocial ??
-                        'Transportes del Valle S.A.S.',
+                    empresa?.razonSocial ??
+                        'Conductores, rutas y buses en vivo',
                     style: tema.textTheme.bodyLarge?.copyWith(
                       color: tema.textTheme.bodyMedium?.color,
                     ),

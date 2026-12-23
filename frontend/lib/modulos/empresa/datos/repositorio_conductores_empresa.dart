@@ -73,7 +73,8 @@ class RepositorioConductoresEmpresaHttp
       cuerpo: {
         'nombre': nombre.trim(),
         'horarios_turno': turnos.map((t) => t.aJson()).toList(),
-        'ruta_habitual_id': ?rutaHabitualId,
+        // `null` explícito: el backend lo entiende como "sin ruta".
+        'ruta_habitual_id': rutaHabitualId,
       },
     );
     return ConductorBus.desdeJson(respuesta);

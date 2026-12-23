@@ -212,8 +212,6 @@ class _HojaConductorState extends State<HojaConductor> {
                   _SelectorRuta(
                     rutas: widget.rutas,
                     rutaId: _rutaId,
-                    permitirSinRuta:
-                        !_esEdicion || widget.conductor?.rutaHabitualId == null,
                     habilitado: !_guardando,
                     alCambiar: (id) => setState(() => _rutaId = id),
                   ),
@@ -303,14 +301,12 @@ class _SelectorRuta extends StatelessWidget {
   const _SelectorRuta({
     required this.rutas,
     required this.rutaId,
-    required this.permitirSinRuta,
     required this.habilitado,
     required this.alCambiar,
   });
 
   final List<RutaBus> rutas;
   final String? rutaId;
-  final bool permitirSinRuta;
   final bool habilitado;
   final ValueChanged<String?> alCambiar;
 
@@ -335,8 +331,7 @@ class _SelectorRuta extends StatelessWidget {
           dropdownColor: tema.colorScheme.surface,
           onChanged: habilitado ? alCambiar : null,
           items: [
-            if (permitirSinRuta)
-              const DropdownMenuItem<String?>(child: Text('Sin ruta asignada')),
+            const DropdownMenuItem<String?>(child: Text('Sin ruta asignada')),
             for (final ruta in rutas)
               DropdownMenuItem<String?>(
                 value: ruta.id,
