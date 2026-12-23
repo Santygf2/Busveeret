@@ -71,6 +71,51 @@ void main() {
       expect(proxima?.metros, closeTo(556, 10));
 
       expect(GeometriaRuta.proximaParada(_linea.last, _linea, paradas), isNull);
+
+      const bus = CoordenadaGeo(latitud: 3.405, longitud: -76.53);
+      expect(GeometriaRuta.vaDeVuelta(bus, 10, _linea), isFalse);
+      expect(GeometriaRuta.vaDeVuelta(bus, 185, _linea), isTrue);
+      final deVuelta = GeometriaRuta.proximaParada(
+        bus,
+        _linea,
+        paradas,
+        deVuelta: true,
+      );
+      expect(deVuelta?.parada.nombre, 'Inicio');
+    });
+
+    testWidgets('la ficha muestra las horas UTC en la hora del celular', (
+      tester,
+    ) async {
+      final inicio = DateTime.utc(2026, 12, 23, 18, 32);
+      final local = inicio.toLocal();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TemaBusveeret.cabinaOscura,
+          home: Scaffold(
+            body: FichaBusEmpresa(
+              viaje: ViajeBusActivo(
+                id: 'v',
+                rutaId: 'r',
+                empresaId: 'e',
+                conductorId: 'c',
+                latitud: 3.4,
+                longitud: -76.53,
+                velocidadKmh: 20,
+                rumboGrados: 0,
+                estado: 'en_curso',
+                iniciadoEn: inicio,
+                finTurnoEn: inicio.add(const Duration(hours: 2)),
+                ultimaActualizacion: inicio,
+              ),
+              ahora: inicio.add(const Duration(minutes: 5)),
+              alCerrar: () {},
+            ),
+          ),
+        ),
+      );
+      final hora = '${local.hour.toString().padLeft(2, '0')}:32';
+      expect(find.text('$hora · 5 min'), findsOneWidget);
     });
 
     test('nombra los rumbos en español y el código de la ruta', () {

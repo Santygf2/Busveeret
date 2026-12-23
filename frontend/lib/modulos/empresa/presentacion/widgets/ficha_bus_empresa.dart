@@ -28,8 +28,12 @@ class FichaBusEmpresa extends StatelessWidget {
   final DateTime ahora;
   final VoidCallback alCerrar;
 
-  static String _hora(DateTime h) =>
-      '${h.hour.toString().padLeft(2, '0')}:${h.minute.toString().padLeft(2, '0')}';
+  /// El backend envía las horas en UTC; se muestran en la hora del celular.
+  static String _hora(DateTime fecha) {
+    final h = fecha.toLocal();
+    return '${h.hour.toString().padLeft(2, '0')}:'
+        '${h.minute.toString().padLeft(2, '0')}';
+  }
 
   static String _duracion(Duration d) {
     final minutos = d.inMinutes;
@@ -45,10 +49,19 @@ class FichaBusEmpresa extends StatelessWidget {
     final r = ruta;
     if (r == null) return 'Sin datos de recorrido';
     if (!r.usaParadas) return 'Abordaje libre';
+    final posicion = CoordenadaGeo(
+      latitud: viaje.latitud,
+      longitud: viaje.longitud,
+    );
     final proxima = GeometriaRuta.proximaParada(
-      CoordenadaGeo(latitud: viaje.latitud, longitud: viaje.longitud),
+      posicion,
       r.geometriaVigente,
       r.paradas,
+      deVuelta: GeometriaRuta.vaDeVuelta(
+        posicion,
+        viaje.rumboGrados,
+        r.geometriaVigente,
+      ),
     );
     if (proxima == null) return 'Llegando al final';
     return '${proxima.parada.nombre} · ${_distancia(proxima.metros)}';

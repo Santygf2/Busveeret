@@ -18,6 +18,7 @@ import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../../autenticacion/modelos/modelos_autenticacion.dart';
 import '../../datos/enlace/abrir_enlace.dart';
 import '../../datos/repositorio_empresas.dart';
+import '../../dominio/mensajes_error_empresa.dart';
 import '../../modelos/modelos_wompi.dart';
 import '../widgets/aviso_empresa.dart';
 import '../widgets/letrero_codigo_empresa.dart';
@@ -121,7 +122,7 @@ class _PantallaPagoWompiEmpresaState
       setState(() => _aplicarDetalle(detalle));
     } on ExcepcionApi catch (e) {
       if (!mounted || automatica) return;
-      setState(() => _error = e.mensaje);
+      setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) {
         setState(() => _cargando = false);
@@ -153,7 +154,7 @@ class _PantallaPagoWompiEmpresaState
       _vigilarPago();
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.mensaje);
+      setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) {
         setState(() => _procesandoPago = false);
@@ -194,7 +195,7 @@ class _PantallaPagoWompiEmpresaState
       }
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.mensaje);
+      setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) {
         setState(() => _procesandoPago = false);

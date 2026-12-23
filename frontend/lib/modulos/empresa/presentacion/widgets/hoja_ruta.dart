@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../nucleo/red/cliente_api.dart';
 import '../../../../nucleo/validadores/validadores_formulario.dart';
+import '../../dominio/mensajes_error_empresa.dart';
 import 'pestanas_panel_empresa.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/campo_entrada_busveeret.dart';
@@ -247,7 +248,7 @@ class _HojaRutaState extends State<HojaRuta> {
       ));
       if (mounted) Navigator.of(context).pop(true);
     } on ExcepcionApi catch (e) {
-      if (mounted) setState(() => _error = e.mensaje);
+      if (mounted) setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) setState(() => _guardando = false);
     }

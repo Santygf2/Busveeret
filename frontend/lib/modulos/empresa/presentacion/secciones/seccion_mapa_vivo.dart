@@ -7,6 +7,7 @@ import '../../dominio/geometria_ruta.dart';
 import '../widgets/ficha_bus_empresa.dart';
 import '../widgets/mapa_flota_empresa.dart';
 import '../widgets/movimiento_empresa.dart';
+import '../widgets/pulso_rutas.dart';
 
 /// Pestaña "Mapa vivo": mapa de la flota, ficha del bus y lista de viajes.
 class SeccionMapaVivo extends StatefulWidget {
@@ -80,6 +81,14 @@ class _SeccionMapaVivoState extends State<SeccionMapaVivo> {
                     alCerrar: () => setState(() => _seleccionadoId = null),
                   ),
                 ),
+        ),
+        PulsoRutas(
+          viajes: widget.viajes,
+          rutas: widget.rutas,
+          conductores: widget.conductores,
+          ahora: widget.ahora,
+          seleccionadoId: seleccionado?.id,
+          alSeleccionar: _seleccionar,
         ),
         const SizedBox(height: 18),
         Text(

@@ -7,6 +7,7 @@ import '../../../../nucleo/validadores/validadores_formulario.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/campo_entrada_busveeret.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
+import '../../dominio/mensajes_error_empresa.dart';
 import 'aviso_empresa.dart';
 import 'movimiento_empresa.dart';
 import 'turnos_conductor.dart';
@@ -127,10 +128,10 @@ class _HojaConductorState extends State<HojaConductor> {
       if (!mounted) return;
       setState(() {
         if (e.codigoEstado == 409 && !_esEdicion) {
-          _errorCedula = e.mensaje;
+          _errorCedula = e.mensajeClaro;
           _cedulaRechazada = _cedulaCtrl.text.trim();
         } else {
-          _error = e.mensaje;
+          _error = e.mensajeClaro;
         }
       });
       _llave.currentState?.validate();

@@ -106,13 +106,27 @@ abstract final class GeometriaRuta {
     return (punto: linea.last, rumboGrados: 0, metrosDesdeInicio: recorrido);
   }
 
+  /// `true` si un bus con [rumboGrados] en [posicion] va hacia el inicio de
+  /// [linea].
+  static bool vaDeVuelta(
+    CoordenadaGeo posicion,
+    double rumboGrados,
+    List<CoordenadaGeo> linea,
+  ) {
+    final tramo = puntoA(linea, proyectar(posicion, linea)).rumboGrados;
+    final giro = (rumboGrados - tramo + 540) % 360 - 180;
+    return giro.abs() > 90;
+  }
+
   /// Próxima parada por delante de [posicion] sobre [linea], con la distancia
-  /// que falta. `null` si no hay paradas por delante.
+  /// que falta. `null` si no hay paradas por delante. Con [deVuelta] el bus
+  /// recorre la línea hacia su inicio.
   static ({ParadaBus parada, double metros})? proximaParada(
     CoordenadaGeo posicion,
     List<CoordenadaGeo> linea,
-    List<ParadaBus> paradas,
-  ) {
+    List<ParadaBus> paradas, {
+    bool deVuelta = false,
+  }) {
     if (linea.length < 2 || paradas.isEmpty) return null;
     final avance = proyectar(posicion, linea);
     ({ParadaBus parada, double metros})? mejor;
@@ -121,7 +135,7 @@ abstract final class GeometriaRuta {
         CoordenadaGeo(latitud: parada.latitud, longitud: parada.longitud),
         linea,
       );
-      final faltan = enRuta - avance;
+      final faltan = deVuelta ? avance - enRuta : enRuta - avance;
       if (faltan > 15 && (mejor == null || faltan < mejor.metros)) {
         mejor = (parada: parada, metros: faltan);
       }

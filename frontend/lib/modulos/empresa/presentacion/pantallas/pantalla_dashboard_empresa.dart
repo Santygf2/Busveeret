@@ -19,6 +19,7 @@ import '../../datos/repositorio_monitoreo_empresa.dart';
 import '../../datos/repositorio_rutas_empresa.dart';
 import '../../dominio/eventos_flota.dart';
 import '../../dominio/geometria_ruta.dart';
+import '../../dominio/mensajes_error_empresa.dart';
 import '../secciones/seccion_conductores.dart';
 import '../secciones/seccion_mapa_vivo.dart';
 import '../secciones/seccion_rutas.dart';
@@ -190,7 +191,7 @@ class _PantallaDashboardEmpresaState
       if (!mounted) return;
       setState(() {
         _ahora = DateTime.now();
-        _errorEnVivo = e.mensaje;
+        _errorEnVivo = e.mensajeClaro;
         if (e.codigoEstado == 401) {
           _sesionVencida = true;
           _error = 'Tu sesión venció. Ciérrala y vuelve a entrar.';
@@ -225,7 +226,7 @@ class _PantallaDashboardEmpresaState
       });
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.mensaje);
+      setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) {
         setState(() => _cargando = false);
@@ -308,7 +309,7 @@ class _PantallaDashboardEmpresaState
       );
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.mensaje);
+      setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) {
         setState(() => _procesando = false);
@@ -379,7 +380,7 @@ class _PantallaDashboardEmpresaState
       );
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.mensaje);
+      setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) {
         setState(() => _procesando = false);

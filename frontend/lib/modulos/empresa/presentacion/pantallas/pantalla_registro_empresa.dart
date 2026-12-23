@@ -11,6 +11,7 @@ import '../../../../nucleo/validadores/validadores_formulario.dart';
 import '../../../autenticacion/estado/controlador_sesion.dart';
 import '../../../autenticacion/modelos/modelos_autenticacion.dart';
 import '../../datos/repositorio_empresas.dart';
+import '../../dominio/mensajes_error_empresa.dart';
 import '../widgets/indicador_pasos_empresa.dart';
 import '../widgets/movimiento_empresa.dart';
 
@@ -205,15 +206,15 @@ class _PantallaRegistroEmpresaState
       if (!mounted) return;
       switch (e.codigoInterno) {
         case 'NIT_DUPLICADO':
-          _errorNitServidor = e.mensaje;
+          _errorNitServidor = e.mensajeClaro;
           _nitRechazado = _nitCtrl.text.trim();
           _mostrarErrorEnPaso(0);
         case 'CORREO_DUPLICADO':
-          _errorCorreoServidor = e.mensaje;
+          _errorCorreoServidor = e.mensajeClaro;
           _correoRechazado = _correoCtrl.text.trim();
           _mostrarErrorEnPaso(1);
         default:
-          setState(() => _error = e.mensaje);
+          setState(() => _error = e.mensajeClaro);
       }
     } finally {
       if (mounted) {
@@ -246,7 +247,7 @@ class _PantallaRegistroEmpresaState
       setState(() => _confirmacionOtp = '${respuesta.mensaje}$sufijoDemo');
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.mensaje);
+      setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) {
         setState(() => _enviandoOtp = false);
@@ -303,7 +304,7 @@ class _PantallaRegistroEmpresaState
       context.go(debePagar ? RutasApp.pagoWompiEmpresa : RutasApp.panelEmpresa);
     } on ExcepcionApi catch (e) {
       if (!mounted) return;
-      setState(() => _error = e.mensaje);
+      setState(() => _error = e.mensajeClaro);
     } finally {
       if (mounted) {
         setState(() => _cargando = false);
