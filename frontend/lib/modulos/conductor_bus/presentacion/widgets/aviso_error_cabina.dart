@@ -14,35 +14,39 @@ class AvisoErrorCabina extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: ColoresBusveeret.alertaRojaCabina.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ColoresBusveeret.alertaRojaCabina),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            mensaje,
-            style: tema.textTheme.bodyMedium?.copyWith(
-              color: ColoresBusveeret.tintaClara,
-            ),
-          ),
-          if (alReintentar != null) ...[
-            const SizedBox(height: 10),
-            TextButton.icon(
-              onPressed: alReintentar,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Volver a cargar'),
-              style: TextButton.styleFrom(
-                foregroundColor: ColoresBusveeret.tintaClara,
-                padding: EdgeInsets.zero,
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: ColoresBusveeret.alertaRojaCabina.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: ColoresBusveeret.alertaRojaCabina),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              mensaje,
+              style: tema.textTheme.bodyMedium?.copyWith(
+                color: ColoresBusveeret.tintaClara,
               ),
             ),
+            if (alReintentar != null) ...[
+              const SizedBox(height: 10),
+              TextButton.icon(
+                onPressed: alReintentar,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Volver a cargar'),
+                style: TextButton.styleFrom(
+                  foregroundColor: ColoresBusveeret.tintaClara,
+                  padding: EdgeInsets.zero,
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
