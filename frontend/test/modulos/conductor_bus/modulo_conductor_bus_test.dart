@@ -3,6 +3,7 @@ import 'package:busveeret_app/app/tema/tema_busveeret.dart';
 import 'package:busveeret_app/modulos/autenticacion/datos/repositorio_autenticacion.dart';
 import 'package:busveeret_app/modulos/autenticacion/estado/controlador_sesion.dart';
 import 'package:busveeret_app/modulos/conductor_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
+import 'package:busveeret_app/modulos/conductor_bus/presentacion/widgets/indicador_fin_turno.dart';
 import 'package:busveeret_app/modulos/conductor_bus/rutas_conductor_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/datos/repositorio_flota_bus.dart';
 import 'package:busveeret_app/modulos/reportes_ia/datos/repositorio_reportes_ia.dart';
@@ -341,6 +342,114 @@ void main() {
 
       expect(find.text('Ruta en curso'), findsOneWidget);
       expect(find.text('Transmitiendo GPS'), findsOneWidget);
+    });
+  });
+
+  group('Fin de turno en ruta', () {
+    /// Repositorio simulado con la ruta E21 ya iniciada a la hora [inicio].
+    Future<RepositorioFlotaBusSimulado> crearRepositorioEnRuta(
+      DateTime inicio,
+    ) async {
+      final repositorio = RepositorioFlotaBusSimulado(
+        retardoSimulado: Duration.zero,
+      );
+      await repositorio.iniciarViajeConductor(
+        rutaId: 'ruta-e21',
+        latitudInicial: 3.4850,
+        longitudInicial: -76.5120,
+        turnosConductor: await repositorio.obtenerTurnosConductorActual(
+          '1020304050',
+        ),
+        ahora: inicio,
+      );
+      return repositorio;
+    }
+
+    Future<void> montarCabinaEnRuta(
+      WidgetTester tester, {
+      required RepositorioFlotaBusSimulado repositorio,
+      required DateTime ahora,
+    }) async {
+      await tester.binding.setSurfaceSize(const Size(430, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: crearOverridesSimulados(repositorioFlota: repositorio),
+          child: MaterialApp(
+            theme: TemaBusveeret.cabinaOscura,
+            home: PantallaConductorBus(relojActual: () => ahora),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    test('formatea el tiempo restante del turno', () {
+      expect(
+        IndicadorFinTurno.formatearRestante(
+          const Duration(hours: 2, minutes: 15),
+        ),
+        '2 h 15 min',
+      );
+      expect(
+        IndicadorFinTurno.formatearRestante(const Duration(hours: 3)),
+        '3 h',
+      );
+      expect(
+        IndicadorFinTurno.formatearRestante(const Duration(minutes: 8)),
+        '8 min',
+      );
+      expect(
+        IndicadorFinTurno.formatearRestante(const Duration(seconds: 40)),
+        'menos de 1 min',
+      );
+    });
+
+    testWidgets('muestra cuánto falta para terminar el turno', (tester) async {
+      // Turno simulado 05:00–22:00: a las 10:00 faltan 12 horas.
+      final repositorio = await crearRepositorioEnRuta(
+        DateTime(2026, 12, 17, 10, 0),
+      );
+      await montarCabinaEnRuta(
+        tester,
+        repositorio: repositorio,
+        ahora: DateTime(2026, 12, 17, 10, 0),
+      );
+
+      expect(find.text('Fin de turno en'), findsOneWidget);
+      expect(find.text('12 h'), findsOneWidget);
+    });
+
+    testWidgets('avisa cuando el turno está por terminar', (tester) async {
+      final repositorio = await crearRepositorioEnRuta(
+        DateTime(2026, 12, 17, 21, 0),
+      );
+      await montarCabinaEnRuta(
+        tester,
+        repositorio: repositorio,
+        ahora: DateTime(2026, 12, 17, 21, 50),
+      );
+
+      expect(find.text('Tu turno está por terminar'), findsOneWidget);
+      expect(find.text('10 min'), findsOneWidget);
+      expect(find.text('Prepárate para finalizar la ruta.'), findsOneWidget);
+    });
+
+    testWidgets('indica que el turno terminó y pide finalizar la ruta', (
+      tester,
+    ) async {
+      final repositorio = await crearRepositorioEnRuta(
+        DateTime(2026, 12, 17, 21, 0),
+      );
+      await montarCabinaEnRuta(
+        tester,
+        repositorio: repositorio,
+        ahora: DateTime(2026, 12, 17, 22, 5),
+      );
+
+      expect(find.text('Turno terminado'), findsOneWidget);
+      expect(find.text('Finaliza la ruta'), findsOneWidget);
     });
   });
 }

@@ -6,6 +6,7 @@ import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../../../flota_bus/presentacion/widgets/mapa_busveeret_osm.dart';
 import '../../../reportes_ia/modelos/modelos_reportes_ia.dart';
+import 'indicador_fin_turno.dart';
 
 /// Vista de la ruta en curso: mapa, indicadores, alerta activa y acciones del conductor.
 class PanelRutaActiva extends StatelessWidget {
@@ -16,6 +17,7 @@ class PanelRutaActiva extends StatelessWidget {
     required this.pulsosEnviados,
     required this.ultimaAnomaliaReportada,
     required this.procesando,
+    required this.obtenerAhora,
     required this.alReportarAnomalia,
     required this.alEmitirPulsoGps,
     required this.alFinalizarRuta,
@@ -26,6 +28,9 @@ class PanelRutaActiva extends StatelessWidget {
   final int pulsosEnviados;
   final ReporteIncidente? ultimaAnomaliaReportada;
   final bool procesando;
+
+  /// Reloj para el indicador de fin de turno (inyectable en pruebas).
+  final DateTime Function() obtenerAhora;
   final VoidCallback alReportarAnomalia;
   final VoidCallback alEmitirPulsoGps;
   final VoidCallback alFinalizarRuta;
@@ -55,6 +60,11 @@ class PanelRutaActiva extends StatelessWidget {
           altura: 220,
         ),
         const SizedBox(height: 16),
+        IndicadorFinTurno(
+          finTurno: viaje.finTurnoEn,
+          obtenerAhora: obtenerAhora,
+        ),
+        const SizedBox(height: 12),
         _IndicadoresViaje(
           velocidadKmh: viaje.velocidadKmh,
           pulsosEnviados: pulsosEnviados,

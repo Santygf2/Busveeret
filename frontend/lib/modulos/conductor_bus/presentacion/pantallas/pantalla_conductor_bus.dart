@@ -98,6 +98,7 @@ class PantallaConductorBus extends ConsumerWidget {
                             ultimaAnomaliaReportada:
                                 estado.ultimaAnomaliaReportada,
                             procesando: estado.procesando,
+                            obtenerAhora: () => _ahora,
                             alReportarAnomalia: () =>
                                 _reportarAnomalia(context, controlador),
                             alEmitirPulsoGps: controlador.emitirPulsoGps,
