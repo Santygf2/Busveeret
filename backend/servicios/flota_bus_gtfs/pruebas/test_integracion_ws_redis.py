@@ -6,15 +6,19 @@ import fakeredis.aioredis
 from fastapi.testclient import TestClient
 from httpx import ASGITransport, AsyncClient
 from compartido.infraestructura.persistencia import BaseDatosMemoria
+from pydantic import ValidationError
 import pytest
 import pytest_asyncio
 
 from compartido.configuracion import Configuracion
 from compartido.dominio.roles import RolUsuario
+from servicios.flota_bus_gtfs.dominio.entidades import ParadaBus
 from servicios.flota_bus_gtfs.infraestructura.adaptador_redis_pubsub import (
     AdaptadorRedisTiempoReal,
 )
 from servicios.flota_bus_gtfs.infraestructura.dependencias import ContenedorFlota
+from servicios.flota_bus_gtfs.infraestructura.esquemas_http import ConfigurarDesvioPeticion
+from servicios.flota_bus_gtfs.infraestructura.routers.flota_empresa import mapear_parada
 from servicios.flota_bus_gtfs.main import crear_aplicacion
 
 
@@ -262,6 +266,9 @@ async def test_flujo_completo_multiples_buses_desvio_eta_gtfs_y_redis_pubsub(
                 "type": "LineString",
                 "coordinates": [[-76.532, 3.451], [-76.540, 3.410], [-76.533, 3.375]],
             },
+            "paradas_alternas": [
+                {"nombre": "Parada Universidades", "latitud": 3.375, "longitud": -76.533, "orden": 1}
+            ],
         },
     )
     assert r_desv.status_code == 200
@@ -272,6 +279,7 @@ async def test_flujo_completo_multiples_buses_desvio_eta_gtfs_y_redis_pubsub(
     assert r_ficha.status_code == 200
     assert r_ficha.json()["tiene_desvio_activo"] is True
     assert r_ficha.json()["motivo_desvio"] == "Cierre vial por evento deportivo"
+    assert [p["nombre"] for p in r_ficha.json()["paradas"]] == ["Parada Universidades"]
 
     # 8. Feeds GTFS estático y GTFS-RT
     r_gtfs_rt = await cliente.get("/pasajero/buses/gtfs-rt")
@@ -292,6 +300,40 @@ async def test_flujo_completo_multiples_buses_desvio_eta_gtfs_y_redis_pubsub(
 
     r_tab2 = await cliente.get("/flota/tablero", headers=headers_admin)
     assert r_tab2.json()["conductores_en_ruta"] == 1
+
+
+@pytest.mark.parametrize(
+    ("largo_motivo", "largo_referencia", "valida"),
+    [(80, 120, True), (81, 120, False), (80, 121, False)],
+)
+def test_limites_de_motivo_de_desvio_y_referencia_de_parada(
+    largo_motivo: int, largo_referencia: int, valida: bool
+) -> None:
+    datos = {
+        "activo": True,
+        "motivo": "m" * largo_motivo,
+        "paradas_alternas": [
+            {
+                "nombre": "Parada Parque",
+                "latitud": 3.41,
+                "longitud": -76.533,
+                "orden": 1,
+                "referencia": "r" * largo_referencia,
+            }
+        ],
+    }
+    if valida:
+        ConfigurarDesvioPeticion.model_validate(datos)
+        return
+    with pytest.raises(ValidationError):
+        ConfigurarDesvioPeticion.model_validate(datos)
+
+
+def test_se_pueden_leer_paradas_antiguas_con_referencia_larga() -> None:
+    parada = ParadaBus(
+        nombre="Parada Parque", latitud=3.41, longitud=-76.533, orden=1, referencia="r" * 200
+    )
+    assert mapear_parada(parada).referencia == "r" * 200
 
 
 def test_websocket_conductor_envia_gps_y_pasajero_recibe_en_vivo(
