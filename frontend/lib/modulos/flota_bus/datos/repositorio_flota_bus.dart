@@ -744,6 +744,7 @@ final proveedorClienteApiFlota = Provider<ClienteApi>((ref) {
   final cliente = ClienteApi(
     urlBase: ConfiguracionEntorno.urlApiFlotaBus,
     obtenerTokenAcceso: () => almacen.tokenAcceso,
+    renovarSesion: ref.watch(proveedorRenovadorSesion).renovar,
   );
   ref.onDispose(cliente.cerrar);
   return cliente;

@@ -13,6 +13,7 @@ import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../../nucleo/widgets/campo_entrada_busveeret.dart';
 import '../../../../nucleo/widgets/logo_animado_busveeret.dart';
 import '../../estado/controlador_sesion.dart';
+import '../../estado/rutas_segun_rol.dart';
 import '../../modelos/modelos_autenticacion.dart';
 import '../widgets/botones_oauth_busveeret.dart';
 import '../widgets/campo_otp_con_envio.dart';
@@ -89,22 +90,7 @@ class _PantallaAccesoState extends ConsumerState<PantallaAcceso> {
 
   void _navegarSegunSesion(SesionActiva sesion) {
     if (!mounted) return;
-    switch (sesion.rolActivo) {
-      case RolUsuario.pasajero:
-        context.go(RutasApp.panelPasajero);
-      case RolUsuario.conductorParticular:
-        context.go(RutasApp.panelConductorParticular);
-      case RolUsuario.conductorBus:
-        context.go(RutasApp.panelConductorBus);
-      case RolUsuario.adminEmpresa:
-        final pendientePago = sesion.empresa?.estadoSuscripcion ==
-            EstadoSuscripcionEmpresa.pendientePago;
-        context.go(
-          pendientePago ? RutasApp.pagoWompiEmpresa : RutasApp.panelEmpresa,
-        );
-      case RolUsuario.superadmin:
-        context.go(RutasApp.panelSuperAdmin);
-    }
+    context.go(rutaInicialDeSesion(sesion));
   }
 
   Future<void> _solicitarOtp(TextEditingController controladorCorreo) async {

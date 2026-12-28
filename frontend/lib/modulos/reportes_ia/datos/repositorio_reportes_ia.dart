@@ -270,6 +270,7 @@ final proveedorClienteApiReportesIa = Provider<ClienteApi>((ref) {
   final cliente = ClienteApi(
     urlBase: ConfiguracionEntorno.urlApiReportesIa,
     obtenerTokenAcceso: () => almacen.tokenAcceso,
+    renovarSesion: ref.watch(proveedorRenovadorSesion).renovar,
   );
   ref.onDispose(cliente.cerrar);
   return cliente;
