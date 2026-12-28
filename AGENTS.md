@@ -17,7 +17,7 @@ El equipo está dividido en **4 integrantes**, cada uno dueño de **un solo mód
 
 | Módulo asignado | Responsable | Carpeta exclusiva en Frontend (`frontend/`) | Pruebas Frontend | Archivos de su rol en Backend (`backend/servicios/`) |
 | :--- | :--- | :--- | :--- | :--- |
-| **Empresa** | **Alejandro Moreno** | `frontend/lib/modulos/empresa/` *(incluye `rutas_empresa.dart`)* | `frontend/test/modulos/empresa/` | `autenticacion_core` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs` (`casos_uso_flota.py`, `routers/flota_empresa.py`) |
+| **Empresa** *(listo en `main` `94cff7b`)* | **Alejandro Moreno** | `frontend/lib/modulos/empresa/` *(incluye `rutas_empresa.dart`)* | `frontend/test/modulos/empresa/` | `autenticacion_core` (`casos_uso_empresas.py`, `routers/empresas.py`) y `flota_bus_gtfs` (`casos_uso_flota.py`, `routers/flota_empresa.py`) |
 | **Conductor Bus** | **Marlon Palacios** | `frontend/lib/modulos/conductor_bus/` *(incluye `rutas_conductor_bus.dart`)* | `frontend/test/modulos/conductor_bus/` | `flota_bus_gtfs` (`casos_uso_conductor.py`, `routers/conductor_bus.py`) |
 | **Conductor Particular** | **Santiago Grajales** | `frontend/lib/modulos/conductor_particular/` *(incluye `rutas_conductor_particular.dart`)* | `frontend/test/modulos/conductor_particular/` | `viajes_particulares` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`) |
 | **Pasajero** | **Keren Becerra** | `frontend/lib/modulos/pasajero/` *(incluye `rutas_pasajero.dart`)* | `frontend/test/modulos/pasajero/` | `flota_bus_gtfs` (`casos_uso_pasajero.py`, `routers/pasajero_buses.py`), `viajes_particulares` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia` |

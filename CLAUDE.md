@@ -6,7 +6,7 @@
 
 1. **Idioma obligatorio:** todo el código fuente (clases, funciones, variables, modelos, endpoints, comentarios y pruebas) debe escribirse en **español**.
 2. **Respeta estrictamente el módulo asignado:** en este proyecto trabajan **4 personas en paralelo**, una por cada módulo:
-   - **`empresa` (Alejandro Moreno / `@jmorenoyepes-ai`)** → `frontend/lib/modulos/empresa/` + `frontend/test/modulos/empresa/` (y en backend: `autenticacion_core` empresas + `flota_bus_gtfs` flota empresa).
+   - **`empresa` (Alejandro Moreno / `@jmorenoyepes-ai`)** *(listo en `main` `94cff7b`)* → `frontend/lib/modulos/empresa/` + `frontend/test/modulos/empresa/` (y en backend: `autenticacion_core` empresas + `flota_bus_gtfs` flota empresa).
    - **`conductor_bus` (Marlon Palacios / `@marlon777-design`)** → `frontend/lib/modulos/conductor_bus/` + `frontend/test/modulos/conductor_bus/` (y en backend: `flota_bus_gtfs` conductor bus).
    - **`conductor_particular` (Santiago Grajales / `@Santygf2`)** → `frontend/lib/modulos/conductor_particular/` + `frontend/test/modulos/conductor_particular/` (y en backend: `viajes_particulares` rutas particulares).
    - **`pasajero` (Keren Becerra / `@kerenacademico`)** → `frontend/lib/modulos/pasajero/` + `frontend/test/modulos/pasajero/` (y en backend: `flota_bus_gtfs` pasajero + `viajes_particulares` mascotas/reservas + `reportes_chat_ia`).
