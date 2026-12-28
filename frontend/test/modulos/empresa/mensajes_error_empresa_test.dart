@@ -22,19 +22,23 @@ Future<String> _mensaje(int estado, String cuerpo) async {
 void main() {
   test('explica los errores tal como los envía el backend', () async {
     expect(
-      await _mensaje(409, '{"codigo":"OTP_REENVIO_LIMITADO","detalle":"x"}'),
+      await _mensaje(409, '{"codigo":"OTP_REENVIO_LIMITADO"}'),
       contains('Espera 30 segundos'),
     );
     expect(
       await _mensaje(422, '{"detail":[{"type":"missing","loc":["body"]}]}'),
       'Hay un dato que no se pudo aceptar. Revisa los campos.',
     );
+    expect(
+      await _mensaje(401, '{"codigo":"TOKEN_EXPIRADO","detalle":"El token"}'),
+      contains('Tu sesión venció'),
+    );
     expect(await _mensaje(500, ''), contains('El servidor tuvo un problema'));
   });
 
   test('respeta un mensaje que ya viene explicado', () async {
     expect(
-      await _mensaje(409, '{"codigo":"NIT_DUPLICADO","mensaje":"Ya existe"}'),
+      await _mensaje(409, '{"codigo":"NIT_DUPLICADO","detalle":"Ya existe"}'),
       'Ya existe',
     );
   });

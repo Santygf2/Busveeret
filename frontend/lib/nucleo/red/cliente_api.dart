@@ -161,12 +161,8 @@ class ClienteApi {
         return cuerpoDecodificado;
       }
 
-      final mensajeServidor = cuerpoDecodificado['detail']?.toString() ??
-          cuerpoDecodificado['mensaje']?.toString() ??
-          'No se pudo completar la solicitud (código ${respuesta.statusCode}).';
-
       throw ExcepcionApi(
-        mensaje: mensajeServidor,
+        mensaje: _mensajeDeError(cuerpoDecodificado, respuesta.statusCode),
         codigoEstado: respuesta.statusCode,
         codigoInterno: cuerpoDecodificado['codigo']?.toString(),
       );
@@ -181,6 +177,19 @@ class ClienteApi {
         mensaje: 'No hubo conexión con el servidor. Revisa tu red e inténtalo de nuevo.',
       );
     }
+  }
+
+  /// Los servicios de Busveeret explican el motivo en `detalle`. FastAPI usa
+  /// `detail`, que en las validaciones (422) es una lista técnica en inglés.
+  static String _mensajeDeError(Map<String, dynamic> cuerpo, int codigoEstado) {
+    for (final clave in const ['detalle', 'detail', 'mensaje']) {
+      final valor = cuerpo[clave];
+      if (valor is String && valor.trim().isNotEmpty) return valor;
+    }
+    if (cuerpo['detail'] is List) {
+      return 'Hay un dato que no se pudo aceptar. Revisa los campos.';
+    }
+    return 'No se pudo completar la solicitud (código $codigoEstado).';
   }
 
   Map<String, dynamic> _decodificarCuerpo(String cuerpoCrudo) {
