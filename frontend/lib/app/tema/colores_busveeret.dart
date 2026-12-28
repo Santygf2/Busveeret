@@ -24,6 +24,8 @@ abstract final class ColoresBusveeret {
   // Acento BusVeeret calibrado (cian oceánico sereno en lugar de neón estridente)
   static const Color rutaCian = Color(0xFF18A8C2);
   static const Color rutaCianCabina = Color(0xFF22B8CF);
+  /// Cian para el tema claro: con blanco encima da 5,4:1 (WCAG AA pide 4,5:1).
+  static const Color rutaCianClaro = Color(0xFF0E7490);
   static const Color rutaCianFondo = Color(0xFF122C34);
   static const Color purpuraMarca = Color(0xFF6E56CF);
 
@@ -36,6 +38,6 @@ abstract final class ColoresBusveeret {
   static const Color operacionVerdeFondo = Color(0xFF132920);
 
   static const Color alertaRoja = Color(0xFFE06C75);
-  static const Color alertaRojaCabina = Color(0xFFE06C75);
+  static const Color alertaRojaCabina = Color(0xFFE88088);
   static const Color alertaRojaFondo = Color(0xFF2D191E);
 }

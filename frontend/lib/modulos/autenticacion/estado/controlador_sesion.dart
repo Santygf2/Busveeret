@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../nucleo/configuracion/configuracion_entorno.dart';
@@ -16,8 +19,32 @@ final proveedorRepositorioAutenticacion = Provider<RepositorioAutenticacion>((re
 
 /// Controlador central de la sesión autenticada en Busveeret.
 class ControladorSesion extends Notifier<SesionActiva?> {
+  bool _cerrando = false;
+
   @override
-  SesionActiva? build() => null;
+  SesionActiva? build() => _sesionGuardada();
+
+  /// Recupera la sesión que quedó en el dispositivo la última vez.
+  SesionActiva? _sesionGuardada() {
+    final almacen = ref.read(proveedorAlmacenSesion);
+    final datos = almacen.datosSesion;
+    final acceso = almacen.tokenAcceso;
+    final refresco = almacen.tokenRefresco;
+    if (datos == null || acceso == null || refresco == null) return null;
+    try {
+      return SesionActiva.desdeJson(
+        jsonDecode(datos) as Map<String, dynamic>,
+        tokens: ParTokens(
+          tokenAcceso: acceso,
+          tokenRefresco: refresco,
+          expiraEnSegundos: 0,
+        ),
+      );
+    } catch (_) {
+      // Guardada por una versión anterior con otro formato: se vuelve a entrar.
+      return null;
+    }
+  }
 
   Future<RespuestaSolicitudOtp> solicitarOtp({required String correo}) {
     return ref.read(proveedorRepositorioAutenticacion).solicitarOtp(correo: correo);
@@ -128,9 +155,11 @@ class ControladorSesion extends Notifier<SesionActiva?> {
     final usuarioActualizado = sesionActual.usuario!.copiarCon(
       estadoConductorParticular: EstadoConductorParticular.pendiente,
     );
-    state = sesionActual.copiarCon(
-      usuario: usuarioActualizado,
-      solicitudParticular: solicitud,
+    await _actualizar(
+      sesionActual.copiarCon(
+        usuario: usuarioActualizado,
+        solicitudParticular: solicitud,
+      ),
     );
     return solicitud;
   }
@@ -138,13 +167,35 @@ class ControladorSesion extends Notifier<SesionActiva?> {
   void actualizarEmpresa(EmpresaResumen empresa) {
     final actual = state;
     if (actual == null) return;
-    state = actual.copiarCon(empresa: empresa);
+    unawaited(_actualizar(actual.copiarCon(empresa: empresa)));
   }
 
   Future<void> cerrarSesion() async {
-    await ref.read(proveedorRepositorioAutenticacion).cerrarSesion();
-    await ref.read(proveedorAlmacenSesion).limpiar();
+    _cerrando = true;
+    try {
+      await ref.read(proveedorRepositorioAutenticacion).cerrarSesion();
+      await ref.read(proveedorAlmacenSesion).limpiar();
+      state = null;
+    } finally {
+      _cerrando = false;
+    }
+  }
+
+  /// Descarta una sesión que el servidor ya no acepta. Devuelve el rol que
+  /// tenía, o `null` si no había sesión o la persona ya la estaba cerrando.
+  RolUsuario? descartarVencida() {
+    final rol = state?.rolActivo;
+    if (rol == null || _cerrando) return null;
+    unawaited(ref.read(proveedorAlmacenSesion).limpiar());
     state = null;
+    return rol;
+  }
+
+  Future<void> _actualizar(SesionActiva sesion) async {
+    state = sesion;
+    await ref
+        .read(proveedorAlmacenSesion)
+        .guardarDatosSesion(jsonEncode(sesion.aJson()));
   }
 
   Future<void> _persistirSesion(SesionActiva sesion) async {
@@ -152,7 +203,7 @@ class ControladorSesion extends Notifier<SesionActiva?> {
           tokenAcceso: sesion.tokens.tokenAcceso,
           tokenRefresco: sesion.tokens.tokenRefresco,
         );
-    state = sesion;
+    await _actualizar(sesion);
   }
 }
 

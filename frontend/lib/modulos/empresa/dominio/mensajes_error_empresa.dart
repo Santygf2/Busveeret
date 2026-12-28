@@ -2,9 +2,8 @@ import '../../../nucleo/red/cliente_api.dart';
 
 /// Explica los errores del backend en palabras claras.
 ///
-/// El backend envía el motivo en `detalle` y `ClienteApi` (compartido) lee
-/// `detail`, así que llega un texto genérico ("código 409"). Si el mensaje ya
-/// viene explicado se respeta: al corregirse el cliente, esto deja de actuar.
+/// Se respeta el motivo que envía el backend. Solo se reemplaza cuando la
+/// sesión venció (el texto original habla de tokens) o cuando no hay motivo.
 extension MensajeClaroEmpresa on ExcepcionApi {
   static const Map<String, String> _porCodigo = {
     'NIT_DUPLICADO': 'Ese NIT ya está registrado en Busveeret.',
@@ -43,11 +42,10 @@ extension MensajeClaroEmpresa on ExcepcionApi {
   static const _sesionVencida = 'Tu sesión venció. Vuelve a entrar.';
 
   String get mensajeClaro {
-    final generico = mensaje.startsWith('No se pudo completar la solicitud (');
-    // Las validaciones de FastAPI (422) llegan como una lista técnica.
-    final tecnico = codigoEstado == 422 && mensaje.startsWith('[');
-    if (!generico && !tecnico) return mensaje;
     final conocido = _porCodigo[codigoInterno];
+    if (conocido == _sesionVencida) return _sesionVencida;
+    final generico = mensaje.startsWith('No se pudo completar la solicitud (');
+    if (!generico) return mensaje;
     if (conocido != null) return conocido;
     return switch (codigoEstado) {
       400 || 422 => 'Hay un dato que no se pudo aceptar. Revisa los campos.',

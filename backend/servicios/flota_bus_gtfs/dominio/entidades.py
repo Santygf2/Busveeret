@@ -1,17 +1,28 @@
 """Entidades y reglas de negocio del dominio de Flota de Buses y GTFS-RT (Módulo 02)."""
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 import math
 from typing import Any
 import uuid
+from zoneinfo import ZoneInfo
 
 from compartido.dominio.excepciones import ErrorValidacion
+
+# Las empresas escriben los turnos en hora de Colombia, no en UTC.
+ZONA_HORARIA_COLOMBIA = ZoneInfo("America/Bogota")
 
 
 def ahora_utc() -> datetime:
     """Retorna la fecha y hora actual en UTC."""
     return datetime.now(UTC)
+
+
+def en_hora_colombia(momento: datetime) -> datetime:
+    """Convierte un instante a hora de Colombia. Un `datetime` sin zona se interpreta como UTC."""
+    if momento.tzinfo is None:
+        momento = momento.replace(tzinfo=UTC)
+    return momento.astimezone(ZONA_HORARIA_COLOMBIA)
 
 
 def nuevo_id() -> str:
@@ -69,13 +80,17 @@ class TurnoHorario:
                 codigo="DIA_SEMANA_INVALIDO",
             )
 
-    def calcular_ventana(self, referencia: datetime) -> tuple[datetime, datetime]:
-        """Construye los instantes exactos de inicio y fin de turno para la fecha de referencia."""
-        t_inicio = _parsear_hora(self.hora_inicio)
-        t_fin = _parsear_hora(self.hora_fin)
-        tz = referencia.tzinfo or UTC
-        inicio = datetime.combine(referencia.date(), t_inicio, tzinfo=tz)
-        fin = datetime.combine(referencia.date(), t_fin, tzinfo=tz)
+    def aplica_en(self, fecha: date) -> bool:
+        """Indica si el turno comienza en la fecha dada (calendario de Colombia)."""
+        return self.dia_semana is None or self.dia_semana == fecha.weekday()
+
+    def calcular_ventana(self, fecha: date) -> tuple[datetime, datetime]:
+        """Construye el inicio y el fin, en hora de Colombia, del turno que comienza en `fecha`.
+
+        Si la hora de fin no es posterior a la de inicio, el turno termina al día siguiente.
+        """
+        inicio = datetime.combine(fecha, _parsear_hora(self.hora_inicio), ZONA_HORARIA_COLOMBIA)
+        fin = datetime.combine(fecha, _parsear_hora(self.hora_fin), ZONA_HORARIA_COLOMBIA)
         if fin <= inicio:
             fin += timedelta(days=1)
         return inicio, fin
@@ -114,6 +129,9 @@ class ConductorBus:
         """Valida las dos reglas estrictas del turno:
         1. Solo puede iniciar desde `margen_anticipacion_min` (10 min) antes del inicio del turno.
         2. `momento_actual + duracion_estimada_min` debe ser <= fin del turno.
+
+        Los turnos se leen en hora de Colombia. Además del turno de hoy se revisan el que
+        empezó ayer y cruza la medianoche, y el de mañana cuyo margen comienza esta noche.
         """
         if not self.activo:
             return ResultadoValidacionTurno(
@@ -129,24 +147,51 @@ class ConductorBus:
                 codigo_error="SIN_TURNO_ASIGNADO",
             )
 
-        dia_actual = momento_actual.weekday()
-        turnos_del_dia = [
-            t for t in self.horarios_turno if t.dia_semana is None or t.dia_semana == dia_actual
-        ]
-        if not turnos_del_dia:
+        ahora = en_hora_colombia(momento_actual)
+        hoy = ahora.date()
+        margen = timedelta(minutes=margen_anticipacion_min)
+        fin_estimado = ahora + timedelta(minutes=duracion_estimada_min)
+
+        insuficiente: ResultadoValidacionTurno | None = None
+        for fecha in (hoy - timedelta(days=1), hoy, hoy + timedelta(days=1)):
+            for turno in self.horarios_turno:
+                if not turno.aplica_en(fecha):
+                    continue
+                inicio_turno, fin_turno = turno.calcular_ventana(fecha)
+                if not inicio_turno - margen <= ahora < fin_turno:
+                    continue
+                if fin_estimado <= fin_turno:
+                    return ResultadoValidacionTurno(
+                        permitido=True,
+                        motivo="Inicio de ruta autorizado dentro del turno.",
+                        fin_turno_en=fin_turno.astimezone(UTC),
+                    )
+                insuficiente = ResultadoValidacionTurno(
+                    permitido=False,
+                    motivo=(
+                        f"No alcanzará a finalizar la ruta ({duracion_estimada_min} min) "
+                        f"antes del fin de su turno ({turno.hora_fin})."
+                    ),
+                    fin_turno_en=fin_turno.astimezone(UTC),
+                    codigo_error="TURNO_INSUFICIENTE_PARA_FINALIZAR",
+                )
+        if insuficiente is not None:
+            return insuficiente
+
+        turnos_de_hoy = sorted(
+            (t for t in self.horarios_turno if t.aplica_en(hoy)),
+            key=lambda t: t.calcular_ventana(hoy)[0],
+        )
+        if not turnos_de_hoy:
             return ResultadoValidacionTurno(
                 permitido=False,
                 motivo="El conductor no tiene turno programado para el día de hoy.",
                 codigo_error="FUERA_DE_TURNO",
             )
 
-        error_mas_cercano: ResultadoValidacionTurno | None = None
-        for turno in turnos_del_dia:
-            inicio_turno, fin_turno = turno.calcular_ventana(momento_actual)
-            inicio_permitido = inicio_turno - timedelta(minutes=margen_anticipacion_min)
-
-            if momento_actual < inicio_permitido:
-                error_mas_cercano = ResultadoValidacionTurno(
+        for turno in turnos_de_hoy:
+            if ahora < turno.calcular_ventana(hoy)[0]:
+                return ResultadoValidacionTurno(
                     permitido=False,
                     motivo=(
                         f"Aún no puede iniciar ruta. Su turno inicia a las {turno.hora_inicio} "
@@ -154,38 +199,11 @@ class ConductorBus:
                     ),
                     codigo_error="FUERA_MARGEN_ANTICIPACION",
                 )
-                continue
 
-            if momento_actual >= fin_turno:
-                error_mas_cercano = ResultadoValidacionTurno(
-                    permitido=False,
-                    motivo=f"Su turno finalizó a las {turno.hora_fin}.",
-                    codigo_error="TURNO_FINALIZADO",
-                )
-                continue
-
-            fin_estimado = momento_actual + timedelta(minutes=duracion_estimada_min)
-            if fin_estimado > fin_turno:
-                return ResultadoValidacionTurno(
-                    permitido=False,
-                    motivo=(
-                        f"No alcanzará a finalizar la ruta ({duracion_estimada_min} min) "
-                        f"antes del fin de su turno ({turno.hora_fin})."
-                    ),
-                    fin_turno_en=fin_turno,
-                    codigo_error="TURNO_INSUFICIENTE_PARA_FINALIZAR",
-                )
-
-            return ResultadoValidacionTurno(
-                permitido=True,
-                motivo="Inicio de ruta autorizado dentro del turno.",
-                fin_turno_en=fin_turno,
-            )
-
-        return error_mas_cercano or ResultadoValidacionTurno(
+        return ResultadoValidacionTurno(
             permitido=False,
-            motivo="El horario actual no corresponde a ningún turno activo del conductor.",
-            codigo_error="FUERA_DE_TURNO",
+            motivo=f"Su turno finalizó a las {turnos_de_hoy[-1].hora_fin}.",
+            codigo_error="TURNO_FINALIZADO",
         )
 
 

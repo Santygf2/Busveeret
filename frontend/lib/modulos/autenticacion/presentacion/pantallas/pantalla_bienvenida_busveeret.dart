@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,8 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../app/rutas/rutas_app.dart';
 import '../../../../nucleo/widgets/logo_animado_busveeret.dart';
+import '../../estado/controlador_sesion.dart';
+import '../../estado/rutas_segun_rol.dart';
 
 /// Pantalla de bienvenida / inicio por primera vez de BusVeeret.
 ///
@@ -17,7 +20,9 @@ import '../../../../nucleo/widgets/logo_animado_busveeret.dart';
 /// en su fotograma final), revela de manera dinámica y escalonada el marco
 /// luminoso, el logo oficial, el nombre **BusVeeret**, los textos y las
 /// opciones (**Usuario** y **Empresa**) en su posición final.
-class PantallaBienvenidaBusveeret extends StatefulWidget {
+///
+/// Si ya hay una sesión abierta en el dispositivo, entra directo a su panel.
+class PantallaBienvenidaBusveeret extends ConsumerStatefulWidget {
   const PantallaBienvenidaBusveeret({
     super.key,
     this.habilitarVideo = true,
@@ -28,7 +33,7 @@ class PantallaBienvenidaBusveeret extends StatefulWidget {
   final String rutaVideo;
 
   @override
-  State<PantallaBienvenidaBusveeret> createState() =>
+  ConsumerState<PantallaBienvenidaBusveeret> createState() =>
       _PantallaBienvenidaBusveeretState();
 }
 
@@ -41,7 +46,8 @@ enum _TipoTransicionBienvenida {
 }
 
 class _PantallaBienvenidaBusveeretState
-    extends State<PantallaBienvenidaBusveeret> with TickerProviderStateMixin {
+    extends ConsumerState<PantallaBienvenidaBusveeret>
+    with TickerProviderStateMixin {
   static const int _totalFotogramasTransicion = 48;
 
   static String _carpetaTransicion(_TipoTransicionBienvenida tipo) {
@@ -225,7 +231,12 @@ class _PantallaBienvenidaBusveeretState
         }
       });
 
-    if (widget.habilitarVideo) {
+    final sesion = ref.read(proveedorSesion);
+    if (sesion != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) context.go(rutaInicialDeSesion(sesion));
+      });
+    } else if (widget.habilitarVideo) {
       _inicializarVideoUnaVez();
     } else {
       _revelarContenidoBienvenida();

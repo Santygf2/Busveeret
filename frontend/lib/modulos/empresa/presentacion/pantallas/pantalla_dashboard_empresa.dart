@@ -460,6 +460,9 @@ class _PantallaDashboardEmpresaState
         activo: activar,
         motivo: motivo,
         recorridoAlterno: activar && recorrido.isNotEmpty ? recorrido : null,
+        paradasAlternas: activar && ruta.usaParadas
+            ? GeometriaRuta.paradasAlternas(ruta.paradas, recorrido)
+            : const [],
       );
       await _cargarTodo();
       if (!mounted) return;

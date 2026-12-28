@@ -185,6 +185,53 @@ abstract final class GeometriaRuta {
     ];
   }
 
+  /// Distancia máxima entre una parada y el recorrido para que el bus la atienda.
+  static const double metrosMaximosAParada = 60;
+
+  /// Paradas de [paradas] por las que ya no pasa el bus con el [desvio].
+  static List<ParadaBus> paradasSinServicio(
+    List<ParadaBus> paradas,
+    List<CoordenadaGeo> desvio,
+  ) {
+    if (desvio.length < 2) return const [];
+    return [
+      for (final parada in paradas)
+        if (_metrosALinea(parada, desvio) > metrosMaximosAParada) parada,
+    ];
+  }
+
+  /// Paradas que el bus sigue atendiendo durante el [desvio], numeradas de
+  /// nuevo. Vacío si no cambia ninguna: el backend usa entonces las habituales.
+  static List<ParadaBus> paradasAlternas(
+    List<ParadaBus> paradas,
+    List<CoordenadaGeo> desvio,
+  ) {
+    final fuera = paradasSinServicio(paradas, desvio);
+    if (fuera.isEmpty) return const [];
+    final siguen = [
+      for (final p in paradas)
+        if (!fuera.contains(p)) p,
+    ];
+    return [
+      for (final (i, p) in siguen.indexed)
+        ParadaBus(
+          nombre: p.nombre,
+          latitud: p.latitud,
+          longitud: p.longitud,
+          orden: i + 1,
+          referencia: p.referencia,
+        ),
+    ];
+  }
+
+  static double _metrosALinea(ParadaBus parada, List<CoordenadaGeo> linea) {
+    final punto = CoordenadaGeo(
+      latitud: parada.latitud,
+      longitud: parada.longitud,
+    );
+    return metrosEntre(punto, puntoA(linea, proyectar(punto, linea)).punto);
+  }
+
   /// Punto cardinal en español para un rumbo ("Sur", "Nororiente"...).
   static String puntoCardinal(double grados) {
     const nombres = [

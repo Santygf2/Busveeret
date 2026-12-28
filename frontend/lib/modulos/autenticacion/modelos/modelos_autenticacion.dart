@@ -138,6 +138,17 @@ class UsuarioAutenticado {
     );
   }
 
+  Map<String, dynamic> aJson() => {
+    'id': id,
+    'correo': correo,
+    'nombre_completo': nombreCompleto,
+    'roles_habilitados': [for (final rol in rolesHabilitados) rol.valorApi],
+    'rol_activo': rolActivo.valorApi,
+    'estado_conductor_particular': estadoConductorParticular.valorApi,
+    'empresa_id': empresaId,
+    'activo': activo,
+  };
+
   UsuarioAutenticado copiarCon({
     RolUsuario? rolActivo,
     EstadoConductorParticular? estadoConductorParticular,
@@ -201,6 +212,19 @@ class EmpresaResumen {
       motivoSuspension: json['motivo_suspension']?.toString(),
     );
   }
+
+  Map<String, dynamic> aJson() => {
+    'id': id,
+    'razon_social': razonSocial,
+    'nit': nit,
+    'codigo_empresa': codigoEmpresa,
+    'correo': correo,
+    'telefono': telefono,
+    'direccion': direccion,
+    'estado_suscripcion': estadoSuscripcion.valorApi,
+    'suscripcion_vigente_hasta': suscripcionVigenteHasta?.toIso8601String(),
+    'motivo_suspension': motivoSuspension,
+  };
 }
 
 /// Información de sesión simplificada para Conductor de Bus.
@@ -228,6 +252,14 @@ class ConductorBusAutenticado {
       codigoEmpresa: json['codigo_empresa']?.toString() ?? '',
     );
   }
+
+  Map<String, dynamic> aJson() => {
+    'conductor_id': conductorId,
+    'nombre': nombre,
+    'cedula': cedula,
+    'empresa_id': empresaId,
+    'codigo_empresa': codigoEmpresa,
+  };
 }
 
 /// Confirmación del envío de un código OTP al correo electrónico.
@@ -404,6 +436,35 @@ class SesionActiva {
   final ConductorBusAutenticado? conductorBus;
   final EmpresaResumen? empresa;
   final SolicitudAprobacion? solicitudParticular;
+
+  /// Reconstruye la sesión guardada en el dispositivo. Los tokens se guardan
+  /// aparte porque cambian en cada renovación.
+  factory SesionActiva.desdeJson(
+    Map<String, dynamic> json, {
+    required ParTokens tokens,
+  }) {
+    T? leer<T>(String clave, T Function(Map<String, dynamic>) convertir) {
+      final valor = json[clave];
+      return valor is Map<String, dynamic> ? convertir(valor) : null;
+    }
+
+    return SesionActiva(
+      rolActivo: RolUsuario.values.firstWhere(
+        (rol) => rol.valorApi == json['rol_activo'],
+      ),
+      tokens: tokens,
+      usuario: leer('usuario', UsuarioAutenticado.desdeJson),
+      conductorBus: leer('conductor_bus', ConductorBusAutenticado.desdeJson),
+      empresa: leer('empresa', EmpresaResumen.desdeJson),
+    );
+  }
+
+  Map<String, dynamic> aJson() => {
+    'rol_activo': rolActivo.valorApi,
+    'usuario': usuario?.aJson(),
+    'conductor_bus': conductorBus?.aJson(),
+    'empresa': empresa?.aJson(),
+  };
 
   String get nombreVisible =>
       usuario?.nombreCompleto ?? conductorBus?.nombre ?? 'Usuario Busveeret';

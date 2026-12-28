@@ -67,6 +67,14 @@ class ParadaBusDTO(BaseModel):
     referencia: str | None = Field(default=None, examples=["Frente a la portería principal"])
 
 
+class ParadaBusPeticion(ParadaBusDTO):
+    """Paradero enviado por la empresa. El límite va solo aquí para poder leer datos anteriores."""
+
+    referencia: str | None = Field(
+        default=None, max_length=120, examples=["Frente a la portería principal"]
+    )
+
+
 class DesvioRutaRespuesta(BaseModel):
     """Desvío temporal activo en una ruta."""
 
@@ -91,7 +99,7 @@ class CrearRutaBusPeticion(BaseModel):
     )
     duracion_estimada_min: int = Field(..., gt=0, examples=[50])
     usa_paradas: bool = False
-    paradas: list[ParadaBusDTO] = Field(default_factory=list)
+    paradas: list[ParadaBusPeticion] = Field(default_factory=list)
     conductores_asignados: list[str] = Field(default_factory=list)
 
 
@@ -105,7 +113,7 @@ class ActualizarRutaBusPeticion(BaseModel):
     geometria: dict[str, Any] | None = None
     duracion_estimada_min: int | None = Field(default=None, gt=0)
     usa_paradas: bool | None = None
-    paradas: list[ParadaBusDTO] | None = None
+    paradas: list[ParadaBusPeticion] | None = None
     conductores_asignados: list[str] | None = None
     activa: bool | None = None
 
@@ -114,9 +122,11 @@ class ConfigurarDesvioPeticion(BaseModel):
     """Activación o desactivación de un desvío temporal por cierres viales o eventos."""
 
     activo: bool
-    motivo: str = Field(default="", examples=["Cierre vial por ciclovía dominical"])
+    motivo: str = Field(
+        default="", max_length=80, examples=["Cierre vial por ciclovía dominical"]
+    )
     geometria: dict[str, Any] | None = None
-    paradas_alternas: list[ParadaBusDTO] = Field(default_factory=list)
+    paradas_alternas: list[ParadaBusPeticion] = Field(default_factory=list)
 
 
 class RutaBusRespuesta(BaseModel):

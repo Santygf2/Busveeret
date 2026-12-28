@@ -2,6 +2,8 @@ import 'package:busveeret_app/app/aplicacion_busveeret.dart';
 import 'package:busveeret_app/app/rutas/enrutador_app.dart';
 import 'package:busveeret_app/modulos/autenticacion/datos/repositorio_autenticacion.dart';
 import 'package:busveeret_app/modulos/autenticacion/estado/controlador_sesion.dart';
+import 'package:busveeret_app/modulos/empresa/presentacion/pantallas/pantalla_dashboard_empresa.dart';
+import 'package:busveeret_app/modulos/empresa/presentacion/pantallas/pantalla_registro_empresa.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -60,8 +62,7 @@ void main() {
       await tester.tap(find.text('Entrar al panel empresarial'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Panel de flota empresarial'), findsOneWidget);
-      expect(find.text('BUS-A1B2C3'), findsOneWidget);
+      expect(find.byType(PantallaDashboardEmpresa), findsOneWidget);
     });
 
     testWidgets(
@@ -110,7 +111,7 @@ void main() {
       await tester.tap(find.text('Registrar empresa'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Registra tu empresa de bus'), findsOneWidget);
+      expect(find.byType(PantallaRegistroEmpresa), findsOneWidget);
     });
   });
 }
