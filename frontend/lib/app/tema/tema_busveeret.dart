@@ -8,7 +8,7 @@ abstract final class TemaBusveeret {
   /// Tema claro complementario (`#FDF9F6`).
   static ThemeData get claro {
     final esquemaColor = const ColorScheme.light(
-      primary: ColoresBusveeret.rutaCian,
+      primary: ColoresBusveeret.rutaCianClaro,
       onPrimary: Colors.white,
       primaryContainer: Color(0xFFE2F4F8),
       onPrimaryContainer: ColoresBusveeret.tinta,
@@ -61,7 +61,7 @@ abstract final class TemaBusveeret {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: ColoresBusveeret.rutaCian, width: 1.5),
+          borderSide: const BorderSide(color: ColoresBusveeret.rutaCianClaro, width: 1.5),
         ),
       ),
     );
@@ -71,7 +71,8 @@ abstract final class TemaBusveeret {
   static ThemeData get cabinaOscura {
     final esquemaColor = const ColorScheme.dark(
       primary: ColoresBusveeret.rutaCian,
-      onPrimary: Color(0xFFF8FAFC),
+      // Texto oscuro sobre cian: 6,5:1. En blanco daba 2,7:1.
+      onPrimary: ColoresBusveeret.asfalto,
       primaryContainer: ColoresBusveeret.rutaCianFondo,
       onPrimaryContainer: ColoresBusveeret.tintaClara,
       secondary: ColoresBusveeret.purpuraMarca,
@@ -128,7 +129,7 @@ abstract final class TemaBusveeret {
         fillColor: const Color(0xFF11171F),
         contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
         hintStyle: tipografia.bodyMedium?.copyWith(
-          color: ColoresBusveeret.tintaClaraSecundaria.withValues(alpha: 0.72),
+          color: ColoresBusveeret.tintaClaraSecundaria.withValues(alpha: 0.85),
         ),
         errorStyle: tipografia.labelMedium?.copyWith(
           color: ColoresBusveeret.alertaRojaCabina,

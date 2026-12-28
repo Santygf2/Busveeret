@@ -60,6 +60,10 @@ class BotonAccionBusveeret extends StatelessWidget {
         borde = BorderSide.none;
     }
 
+    // Desactivado o cargando, el fondo se apaga: el contenido usa el color de
+    // texto general para seguir siendo legible.
+    final colorApagado = tema.colorScheme.onSurface.withValues(alpha: 0.75);
+
     final boton = SizedBox(
       height: 48,
       width: expandirAncho ? double.infinity : null,
@@ -69,7 +73,7 @@ class BotonAccionBusveeret extends StatelessWidget {
           backgroundColor: colorFondo,
           foregroundColor: colorContenido,
           disabledBackgroundColor: colorFondo.withValues(alpha: 0.40),
-          disabledForegroundColor: colorContenido.withValues(alpha: 0.65),
+          disabledForegroundColor: colorApagado,
           elevation: 0,
           shadowColor: Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -84,7 +88,7 @@ class BotonAccionBusveeret extends StatelessWidget {
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.2,
-                  color: colorContenido,
+                  color: colorApagado,
                 ),
               )
             : Row(
@@ -100,7 +104,9 @@ class BotonAccionBusveeret extends StatelessWidget {
                       etiqueta,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tema.textTheme.labelLarge?.copyWith(color: colorContenido),
+                      style: tema.textTheme.labelLarge?.copyWith(
+                        color: habilitado ? colorContenido : colorApagado,
+                      ),
                     ),
                   ),
                 ],

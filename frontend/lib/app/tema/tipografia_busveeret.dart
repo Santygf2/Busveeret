@@ -7,7 +7,13 @@ import 'package:material_ui/material_ui.dart';
 /// `Barlow Condensed` con cifras tabulares para códigos, cédulas, NIT, OTP y montos COP.
 abstract final class TipografiaBusveeret {
   static TextTheme construirEsquema({required Color colorPrincipal, required Color colorSecundario}) {
-    final base = GoogleFonts.barlowTextTheme();
+    // `barlowTextTheme` trae los colores del tema claro: sin esto, los estilos que
+    // no se redefinen abajo (`titleSmall`, `headlineSmall`...) salen casi negros
+    // sobre el fondo oscuro.
+    final base = GoogleFonts.barlowTextTheme().apply(
+      bodyColor: colorPrincipal,
+      displayColor: colorPrincipal,
+    );
     return base.copyWith(
       displaySmall: GoogleFonts.barlow(
         fontSize: 30,
