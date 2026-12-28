@@ -34,6 +34,7 @@ abstract class RepositorioFlotaBus {
     required bool activo,
     required String motivo,
     List<CoordenadaGeo>? geometriaAlterna,
+    List<ParadaBus> paradasAlternas = const [],
   });
 
   // === Operación Conductor de Bus ===
@@ -156,6 +157,7 @@ class RepositorioFlotaBusHttp implements RepositorioFlotaBus {
     required bool activo,
     required String motivo,
     List<CoordenadaGeo>? geometriaAlterna,
+    List<ParadaBus> paradasAlternas = const [],
   }) async {
     final respuesta = await clienteApi.enviarPut(
       '/flota/rutas/$rutaId/desvio',
@@ -164,6 +166,8 @@ class RepositorioFlotaBusHttp implements RepositorioFlotaBus {
         'motivo': motivo.trim(),
         if (geometriaAlterna != null)
           'geometria': CoordenadaGeo.listaAGeoJsonLineString(geometriaAlterna),
+        if (paradasAlternas.isNotEmpty)
+          'paradas_alternas': [for (final p in paradasAlternas) p.aJson()],
       },
     );
     return RutaBus.desdeJson(respuesta);
@@ -496,6 +500,7 @@ class RepositorioFlotaBusSimulado implements RepositorioFlotaBus {
     required bool activo,
     required String motivo,
     List<CoordenadaGeo>? geometriaAlterna,
+    List<ParadaBus> paradasAlternas = const [],
   }) async {
     await _esperar();
     final indice = _rutas.indexWhere((r) => r.id == rutaId);
@@ -534,6 +539,7 @@ class RepositorioFlotaBusSimulado implements RepositorioFlotaBus {
                   ? 'Desvío operativo por cierre vial'
                   : motivo.trim(),
               geometria: geomDesvio,
+              paradasAlternas: paradasAlternas,
               activo: true,
             )
           : null,

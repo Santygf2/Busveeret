@@ -17,6 +17,7 @@ class _RutasEstrictas extends RepositorioRutasEmpresaSimulado {
   _RutasEstrictas({required super.flota});
 
   List<CoordenadaGeo>? recibido;
+  List<ParadaBus>? paradasRecibidas;
 
   @override
   bool get exigeRecorridoAlterno => true;
@@ -27,13 +28,16 @@ class _RutasEstrictas extends RepositorioRutasEmpresaSimulado {
     required bool activo,
     String motivo = '',
     List<CoordenadaGeo>? recorridoAlterno,
+    List<ParadaBus> paradasAlternas = const [],
   }) {
     recibido = recorridoAlterno;
+    paradasRecibidas = paradasAlternas;
     return super.configurarDesvio(
       ruta,
       activo: activo,
       motivo: motivo,
       recorridoAlterno: recorridoAlterno,
+      paradasAlternas: paradasAlternas,
     );
   }
 }
@@ -151,6 +155,86 @@ void main() {
 
     test('sin puntos suficientes no hay desvío', () {
       expect(GeometriaRuta.empalmarDesvio(ruta, puntos.sublist(1)), isEmpty);
+    });
+  });
+
+  group('Paradas durante un desvío', () {
+    ParadaBus parada(String nombre, double latitud, int orden) => ParadaBus(
+      nombre: nombre,
+      latitud: latitud,
+      longitud: -76.53,
+      orden: orden,
+      referencia: 'Frente a $nombre',
+    );
+    final paradas = [
+      parada('Norte', 3.40, 1),
+      parada('Centro', 3.42, 2),
+      parada('Sur', 3.44, 3),
+    ];
+    const desvio = [
+      CoordenadaGeo(latitud: 3.40, longitud: -76.53),
+      CoordenadaGeo(latitud: 3.41, longitud: -76.53),
+      CoordenadaGeo(latitud: 3.42, longitud: -76.52),
+      CoordenadaGeo(latitud: 3.43, longitud: -76.53),
+      CoordenadaGeo(latitud: 3.44, longitud: -76.53),
+    ];
+
+    test('quita la parada por la que no pasa y numera las demás', () {
+      final fuera = GeometriaRuta.paradasSinServicio(paradas, desvio);
+      expect(fuera.map((p) => p.nombre), ['Centro']);
+
+      final siguen = GeometriaRuta.paradasAlternas(paradas, desvio);
+      expect(siguen.map((p) => (p.nombre, p.orden)), [('Norte', 1), ('Sur', 2)]);
+      expect(siguen.last.referencia, 'Frente a Sur');
+    });
+
+    test('si pasa por todas, o aún no hay recorrido, no cambia nada', () {
+      final recta = [desvio.first, desvio.last];
+      expect(GeometriaRuta.paradasAlternas(paradas, recta), isEmpty);
+      expect(GeometriaRuta.paradasSinServicio(paradas, const []), isEmpty);
+    });
+
+    testWidgets('avisa qué parada queda sin bus y publica solo las demás', (
+      tester,
+    ) async {
+      final flota = RepositorioFlotaBusSimulado(retardoSimulado: Duration.zero);
+      await flota.crearRuta(
+        nombre: 'Ruta con paradas',
+        origen: 'Norte',
+        destino: 'Sur',
+        tarifaCop: 2900,
+        duracionEstimadaMin: 30,
+        usaParadas: true,
+        geometria: const [
+          CoordenadaGeo(latitud: 3.40, longitud: -76.53),
+          CoordenadaGeo(latitud: 3.42, longitud: -76.53),
+          CoordenadaGeo(latitud: 3.44, longitud: -76.53),
+        ],
+        paradas: paradas,
+      );
+      final posicion = (await flota.listarRutas()).indexWhere(
+        (r) => r.nombre == 'Ruta con paradas',
+      );
+      final rutas = _RutasEstrictas(flota: flota);
+      await _abrirRutas(tester, flota: flota, rutas: rutas);
+
+      await _tocar(tester, find.text('Activar desvío temporal').at(posicion));
+      await _tocarLienzo(tester, 0.5, 0.3, editor: EditorDesvioRuta);
+      await _tocarLienzo(tester, 0.75, 0.5, editor: EditorDesvioRuta);
+      expect(find.textContaining('sin servicio'), findsNothing);
+      await _tocarLienzo(tester, 0.5, 0.7, editor: EditorDesvioRuta);
+      expect(
+        find.text('Queda sin servicio la parada Centro.'),
+        findsOneWidget,
+      );
+      await _tocar(tester, find.text('Publicar desvío'));
+
+      expect(rutas.paradasRecibidas!.map((p) => p.nombre).toSet(), {
+        'Norte',
+        'Sur',
+      });
+      final publicada = (await flota.listarRutas())[posicion];
+      expect(publicada.desvioActivo!.paradasAlternas, hasLength(2));
     });
   });
 

@@ -25,8 +25,7 @@ typedef DatosRuta = ({
 abstract class RepositorioRutasEmpresa {
   /// Si publicar un desvío exige haber dibujado el recorrido alterno.
   ///
-  /// El backend lo rechaza sin él. La flota de demostración inventa uno, y
-  /// `modulo_bus_gtfs_test.dart` (compartido) cuenta con ese atajo.
+  /// El backend lo rechaza sin él. La flota de demostración inventa uno.
   bool get exigeRecorridoAlterno;
 
   Future<List<RutaBus>> listar();
@@ -40,6 +39,7 @@ abstract class RepositorioRutasEmpresa {
     required bool activo,
     String motivo = '',
     List<CoordenadaGeo>? recorridoAlterno,
+    List<ParadaBus> paradasAlternas = const [],
   });
 }
 
@@ -96,12 +96,14 @@ class RepositorioRutasEmpresaHttp implements RepositorioRutasEmpresa {
     required bool activo,
     String motivo = '',
     List<CoordenadaGeo>? recorridoAlterno,
+    List<ParadaBus> paradasAlternas = const [],
   }) {
     return flota.configurarDesvio(
       rutaId: ruta.id,
       activo: activo,
       motivo: motivo,
       geometriaAlterna: recorridoAlterno,
+      paradasAlternas: paradasAlternas,
     );
   }
 }
@@ -149,12 +151,14 @@ class RepositorioRutasEmpresaSimulado implements RepositorioRutasEmpresa {
     required bool activo,
     String motivo = '',
     List<CoordenadaGeo>? recorridoAlterno,
+    List<ParadaBus> paradasAlternas = const [],
   }) async {
     final base = await flota.configurarDesvio(
       rutaId: ruta.id,
       activo: activo,
       motivo: motivo,
       geometriaAlterna: recorridoAlterno,
+      paradasAlternas: paradasAlternas,
     );
     return _combinar(base);
   }

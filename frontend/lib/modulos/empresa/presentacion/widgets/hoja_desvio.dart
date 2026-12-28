@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../app/tema/colores_busveeret.dart';
 import '../../../../nucleo/widgets/boton_accion_busveeret.dart';
 import '../../../flota_bus/modelos/modelos_flota_bus.dart';
 import '../../dominio/geometria_ruta.dart';
@@ -60,6 +61,22 @@ class _HojaDesvioState extends State<HojaDesvio> {
     _ => 'Listo. Puedes agregar más puntos o usar este recorrido.',
   };
 
+  /// Avisa a quién deja sin bus el desvío antes de publicarlo.
+  String? _avisoParadas(List<CoordenadaGeo> desvio) {
+    if (!widget.ruta.usaParadas) return null;
+    final paradas = widget.ruta.paradas;
+    final fuera = GeometriaRuta.paradasSinServicio(paradas, desvio);
+    if (fuera.isEmpty) return null;
+    if (fuera.length == paradas.length) {
+      return 'El desvío no pasa por ninguna parada. Los pasajeros seguirán '
+          'viendo las habituales: indica en el motivo dónde esperar.';
+    }
+    final nombres = fuera.map((p) => p.nombre).join(', ');
+    return fuera.length == 1
+        ? 'Queda sin servicio la parada $nombres.'
+        : 'Quedan sin servicio ${fuera.length} paradas: $nombres.';
+  }
+
   void _confirmar() {
     if (_puntos.length < GeometriaRuta.minimoPuntosDesvio) {
       setState(() => _intentoConfirmar = true);
@@ -72,6 +89,7 @@ class _HojaDesvioState extends State<HojaDesvio> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     final desvio = GeometriaRuta.empalmarDesvio(widget.ruta.geometria, _puntos);
+    final avisoParadas = _avisoParadas(desvio);
     final falta =
         _intentoConfirmar && _puntos.length < GeometriaRuta.minimoPuntosDesvio;
 
@@ -154,6 +172,31 @@ class _HojaDesvioState extends State<HojaDesvio> {
                   ),
                 ],
               ),
+              if (avisoParadas != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.wrong_location_outlined,
+                        size: 18,
+                        color: ColoresBusveeret.turnoAmbar,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          avisoParadas,
+                          maxLines: 4,
+                          overflow: TextOverflow.ellipsis,
+                          style: tema.textTheme.bodyMedium?.copyWith(
+                            color: tema.colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (falta)
                 Text(
                   'Marca al menos 3 puntos: dónde sale, por dónde pasa y dónde vuelve.',

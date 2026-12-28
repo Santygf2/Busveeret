@@ -294,8 +294,10 @@ void main() {
           const CoordenadaGeo(latitud: 3.43, longitud: -76.5),
           trazado.last,
         ],
+        paradasAlternas: [ruta.paradas.first],
       );
       expect(desviada.tieneDesvioActivo, isTrue);
+      expect(desviada.desvioActivo!.paradasAlternas.single.nombre, 'Menga');
       expect(desviada.geometriaVigente[1].longitud, -76.5);
       await esperar<DesvioActualizado>();
       final habitual = await rutas.configurarDesvio(ruta, activo: false);
