@@ -8,7 +8,9 @@ import '../modelos/modelos_wompi.dart';
 
 /// Puerto de datos para gestión de suscripción empresarial y pasarela Wompi.
 abstract class RepositorioEmpresas {
-  Future<EstadoEmpresaDetalle> obtenerMiEmpresa({EmpresaResumen? empresaFallback});
+  Future<EstadoEmpresaDetalle> obtenerMiEmpresa({
+    EmpresaResumen? empresaFallback,
+  });
 
   Future<CheckoutWompi> iniciarCheckoutWompi({
     required EmpresaResumen empresa,
@@ -17,6 +19,11 @@ abstract class RepositorioEmpresas {
 
   /// Solo disponible en entorno simulado local para validar activación de webhook.
   Future<EstadoEmpresaDetalle> simularConfirmacionWompi({
+    required String referenciaPago,
+  });
+
+  /// Solo disponible en entorno simulado local para validar un pago rechazado.
+  Future<EstadoEmpresaDetalle> simularRechazoWompi({
     required String referenciaPago,
   });
 }
@@ -42,13 +49,22 @@ class RepositorioEmpresasHttp implements RepositorioEmpresas {
   }) async {
     final respuesta = await clienteApi.enviarPost(
       '/empresas/suscripcion/checkout',
-      cuerpo: montoCop == null ? const <String, dynamic>{} : {'monto_cop': montoCop},
+      cuerpo: montoCop == null
+          ? const <String, dynamic>{}
+          : {'monto_cop': montoCop},
     );
     return CheckoutWompi.desdeJson(respuesta);
   }
 
   @override
   Future<EstadoEmpresaDetalle> simularConfirmacionWompi({
+    required String referenciaPago,
+  }) {
+    return obtenerMiEmpresa();
+  }
+
+  @override
+  Future<EstadoEmpresaDetalle> simularRechazoWompi({
     required String referenciaPago,
   }) {
     return obtenerMiEmpresa();
@@ -74,7 +90,8 @@ class RepositorioEmpresasSimulado implements RepositorioEmpresas {
 
   EmpresaResumen _asegurarEmpresa(EmpresaResumen? fallback) {
     if (_empresaActual != null) return _empresaActual!;
-    _empresaActual = fallback ??
+    _empresaActual =
+        fallback ??
         const EmpresaResumen(
           id: 'emp-002',
           razonSocial: 'Expreso Sabana Ltda.',
@@ -142,7 +159,11 @@ class RepositorioEmpresasSimulado implements RepositorioEmpresas {
   }) async {
     await _esperar();
     final actual = _asegurarEmpresa(null);
-    final vigencia = DateTime.now().add(const Duration(days: 30));
+    // Igual que el backend: renovar suma los días al final de la vigencia.
+    final ahora = DateTime.now();
+    final previa = actual.suscripcionVigenteHasta;
+    final inicio = previa != null && previa.isAfter(ahora) ? previa : ahora;
+    final vigencia = inicio.add(const Duration(days: 30));
 
     _empresaActual = EmpresaResumen(
       id: actual.id,
@@ -176,6 +197,33 @@ class RepositorioEmpresasSimulado implements RepositorioEmpresas {
       suscripciones: List.unmodifiable(_suscripciones),
     );
   }
+
+  @override
+  Future<EstadoEmpresaDetalle> simularRechazoWompi({
+    required String referenciaPago,
+  }) async {
+    await _esperar();
+    final actual = _asegurarEmpresa(null);
+
+    for (var i = 0; i < _suscripciones.length; i++) {
+      if (_suscripciones[i].referenciaPago == referenciaPago) {
+        final previa = _suscripciones[i];
+        _suscripciones[i] = SuscripcionResumen(
+          id: previa.id,
+          referenciaPago: previa.referenciaPago,
+          transaccionWompiId: 'wmp-tx-${i + 2001}',
+          montoCop: previa.montoCop,
+          estado: 'rechazada',
+          creadaEn: previa.creadaEn,
+        );
+      }
+    }
+
+    return EstadoEmpresaDetalle(
+      empresa: actual,
+      suscripciones: List.unmodifiable(_suscripciones),
+    );
+  }
 }
 
 /// Proveedor del repositorio de empresas y Wompi.
@@ -183,7 +231,5 @@ final proveedorRepositorioEmpresas = Provider<RepositorioEmpresas>((ref) {
   if (ConfiguracionEntorno.usarModoSimulado) {
     return RepositorioEmpresasSimulado();
   }
-  return RepositorioEmpresasHttp(
-    clienteApi: ref.watch(proveedorClienteApi),
-  );
+  return RepositorioEmpresasHttp(clienteApi: ref.watch(proveedorClienteApi));
 });

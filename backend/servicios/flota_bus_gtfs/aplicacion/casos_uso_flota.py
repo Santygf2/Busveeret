@@ -93,6 +93,7 @@ class GestionarConductoresFlota:
         horarios_turno: list[TurnoHorario] | None = None,
         ruta_habitual_id: str | None = None,
         activo: bool | None = None,
+        quitar_ruta_habitual: bool = False,
     ) -> ConductorBus:
         conductor = await self._repo.buscar_conductor_por_id(conductor_id)
         if conductor is None or conductor.empresa_id != empresa_id:
@@ -102,7 +103,9 @@ class GestionarConductoresFlota:
             conductor.nombre = nombre.strip()
         if horarios_turno is not None:
             conductor.horarios_turno = horarios_turno
-        if ruta_habitual_id is not None:
+        if quitar_ruta_habitual:
+            conductor.ruta_habitual_id = None
+        elif ruta_habitual_id is not None:
             conductor.ruta_habitual_id = ruta_habitual_id
         if activo is not None:
             conductor.activo = activo
