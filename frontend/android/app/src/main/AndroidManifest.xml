@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Red para hablar con los servicios de Busveeret, también en la version de publicacion. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- GPS del bus y del pasajero. Android 12+ exige pedir ambas a la vez. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <!-- El GPS no es obligatorio para instalar la app. -->
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <application
         android:label="busveeret_app"
         android:name="${applicationName}"
