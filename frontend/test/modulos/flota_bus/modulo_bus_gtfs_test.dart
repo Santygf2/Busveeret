@@ -1,6 +1,7 @@
 import 'package:busveeret_app/app/tema/tema_busveeret.dart';
 import 'package:busveeret_app/modulos/conductor_bus/presentacion/pantallas/pantalla_conductor_bus.dart';
 import 'package:busveeret_app/modulos/empresa/presentacion/pantallas/pantalla_dashboard_empresa.dart';
+import 'package:busveeret_app/modulos/empresa/presentacion/widgets/mapa_flota_empresa.dart';
 import 'package:busveeret_app/modulos/flota_bus/datos/repositorio_flota_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/modelos/modelos_flota_bus.dart';
 import 'package:busveeret_app/modulos/flota_bus/presentacion/widgets/mapa_busveeret_osm.dart';
@@ -89,7 +90,7 @@ void main() {
   });
 
   group('Pantallas Flutter UI Módulo 02 (Tareas 4.2 a 4.5)', () {
-    testWidgets('Dashboard Empresa muestra contadores, mapa OSM, conductores y desvíos',
+    testWidgets('Panel de Empresa abre con la flota compartida y su mapa',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -106,20 +107,38 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Panel de flota empresarial'), findsOneWidget);
-      expect(find.text('OSM · MapLibre GL'), findsOneWidget);
-      expect(find.text('En ruta'), findsWidgets);
+      // Los textos y flujos del panel se prueban en test/modulos/empresa/.
+      expect(find.byType(PantallaDashboardEmpresa), findsOneWidget);
+      expect(find.byType(MapaFlotaEmpresa), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
-      // Cambiar a pestaña Rutas y activar desvío temporal
-      await tester.tap(find.text('Rutas'));
-      await tester.pumpAndSettle();
+    test('RepositorioFlotaBus publica y retira un desvío con sus paradas',
+        () async {
+      final repositorio =
+          RepositorioFlotaBusSimulado(retardoSimulado: Duration.zero);
+      final ruta = (await repositorio.listarRutas()).first;
+      const parada = ParadaBus(
+        nombre: 'Parada temporal',
+        latitud: 3.42,
+        longitud: -76.53,
+        orden: 1,
+      );
 
-      expect(find.text('Ruta E21 - Norte Sur'), findsOneWidget);
-      await tester.ensureVisible(find.text('Activar desvío temporal').first);
-      await tester.tap(find.text('Activar desvío temporal').first);
-      await tester.pumpAndSettle();
+      final desviada = await repositorio.configurarDesvio(
+        rutaId: ruta.id,
+        activo: true,
+        motivo: 'Obras',
+        paradasAlternas: const [parada],
+      );
+      expect(desviada.desvioActivo!.paradasAlternas, [parada]);
 
-      expect(find.text('Desvío activo'), findsOneWidget);
+      final habitual = await repositorio.configurarDesvio(
+        rutaId: ruta.id,
+        activo: false,
+        motivo: '',
+      );
+      expect(habitual.tieneDesvioActivo, isFalse);
     });
 
     testWidgets('Conductor de Bus inicia ruta en turno válido, emite GPS y finaliza',
