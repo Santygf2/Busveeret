@@ -8,6 +8,8 @@
 /backend/migraciones/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
 /backend/docker-compose.yml @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
 /backend/servicios/autenticacion_core/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/backend/servicios/flota_bus_gtfs/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
+/backend/servicios/viajes_particulares/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
 /frontend/lib/nucleo/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
 /frontend/lib/app/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design
 /frontend/lib/modulos/autenticacion/ @Santygf2 @kerenacademico @jmorenoyepes-ai @marlon777-design

@@ -10,6 +10,19 @@ Este directorio contiene los 4 microservicios del MVP de **Busveeret**, estructu
 - `servicios/viajes_particulares/` (puerto `8003`): Módulo 03 — Viajes particulares, mascotas con carnet y cupos atómicos.
 - `servicios/reportes_chat_ia/` (puerto `8004`): Módulo 04 — Reportes tipo Waze (5 min / <= 30 m) y Chat IA hexagonal.
 
+## Propiedad por módulo en Backend (cero conflictos de merge)
+
+Los 4 microservicios se organizan por **contexto acotado** (`8001–8004`), no por rol. Cada integrante (y su agente IA) debe editar **únicamente los archivos de su rol** y respetar la zona compartida definida en `../.github/CODEOWNERS` y `backend/AGENTS.md`:
+
+| Módulo / Rol | Responsable | Archivos exclusivos en `backend/servicios/` |
+| :--- | :--- | :--- |
+| **Empresa** | **Alejandro Moreno** (`@jmorenoyepes-ai`) | `autenticacion_core/` (`aplicacion/casos_uso_empresas.py`, `infraestructura/routers/empresas.py`) y `flota_bus_gtfs/` (`aplicacion/casos_uso_flota.py`, `infraestructura/routers/flota_empresa.py`) |
+| **Conductor Bus** | **Marlon Palacios** (`@marlon777-design`) | `flota_bus_gtfs/` (`aplicacion/casos_uso_conductor.py`, `infraestructura/routers/conductor_bus.py`) |
+| **Conductor Particular** | **Santiago Grajales** (`@Santygf2`) | `viajes_particulares/` (`aplicacion/rutas_particulares.py`, `infraestructura/rutas_particulares.py`) |
+| **Pasajero** | **Keren Becerra** (`@kerenacademico`) | `flota_bus_gtfs/` (`aplicacion/casos_uso_pasajero.py`, `infraestructura/routers/pasajero_buses.py`), `viajes_particulares/` (`mascotas.py`, `reservas_particulares.py`, `rutas_mascotas.py`, `rutas_reservas.py`) y `reportes_chat_ia/` |
+
+**Zona compartida (solo con PR coordinado):** `compartido/`, `migraciones/`, `docker-compose.yml`, `main.py`, `dependencias.py`, `dominio/`, `repositorios_postgres.py`, `esquemas_http.py` y `autenticacion_core` (auth base y superadmin).
+
 ## Ejecución local rápida (sin instalar PostgreSQL ni Redis)
 
 > Para agentes IA (**Antigravity**, **Codex** y **Claude Code**), consultar también `backend/AGENTS.md`, `../AGENTS.md` y `../CLAUDE.md`.
